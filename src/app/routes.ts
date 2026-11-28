@@ -13,6 +13,8 @@ export type Route =
    * key's mode in keys mode (`#/explore/keys/A/dorian`); absent means major, and major is never written.
    */
   | { view: 'explore'; mode?: ExploreMode; subject?: string; keyMode?: ModeId; setup?: RouteSetup }
+  /** `query`: everything after `#/listen?`, parsed by the Listen view (`src`, `a`, `b`, …). */
+  | { view: 'listen'; query?: string }
   | { view: 'settings' }
   | { view: 'gallery' }
 
@@ -54,6 +56,11 @@ export function parseRoute(hash: string): Route {
       return { view: 'settings' }
     case 'gallery':
       return { view: 'gallery' }
+    case 'listen': {
+      // The whole rest: a link's audio URL may carry its own '?'.
+      const q = hash.indexOf('?')
+      return q >= 0 && q < hash.length - 1 ? { view: 'listen', query: hash.slice(q + 1) } : { view: 'listen' }
+    }
     case 'explore': {
       const mode = EXPLORE_MODES.find((m) => m === a)
       const subject = mode ? seg(b) : undefined
@@ -79,6 +86,8 @@ export function formatRoute(r: Route): string {
       return '#/settings'
     case 'gallery':
       return '#gallery'
+    case 'listen':
+      return r.query ? `#/listen?${r.query}` : '#/listen'
     case 'explore':
       if (!r.mode) return '#/explore'
       if (!r.subject) return `#/explore/${r.mode}`

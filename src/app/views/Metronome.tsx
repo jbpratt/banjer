@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { METRONOME_BPM } from '../../audio/index.ts'
 import type { MetronomeConfig } from '../../audio/index.ts'
+import { prettyNote, rootChoices } from '../../theory/index.ts'
 import { Segmented } from '../../ui/controls/Segmented.tsx'
 import { getEngine, startMetronome, stopMetronome } from '../audio.ts'
+import { droneRoot, setDroneLevel, setDroneMode, setDroneRoot, useDrone } from '../drone.ts'
+import type { DroneMode } from '../drone.ts'
 import type { MetronomeSettings } from '../settings.ts'
 import { updateSettings } from '../settingsStore.ts'
 import { clampBpm, tapTempo } from '../tempo.ts'
@@ -19,6 +22,12 @@ const CLICK_OPTIONS = [
   { value: '2', label: 'Eighths' },
 ] as const
 
+const DRONE_OPTIONS: { value: DroneMode; label: string }[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'tonic', label: 'Tonic' },
+  { value: 'fifth', label: 'Tonic + 5th' },
+]
+
 function toConfig({ bpm, beatsPerBar, subdivision, accent }: MetronomeSettings): MetronomeConfig {
   return { bpm, beatsPerBar, subdivision, accent }
 }
@@ -31,12 +40,19 @@ interface Props {
 /**
  * The metronome dock: a pill fixed to the bottom corner (a bar along the bottom on phones)
  * with play/stop, the tempo and the beat, and a panel above it for the rest. It lives in the
- * shell, so the click keeps going across routes, and it stays clear of the Explore toolbar.
+ * shell, so the click (and the drone) keeps going across routes, and it stays clear of the
+ * Explore toolbar.
  */
 export function Metronome({ settings, running }: Props) {
   const panelId = useId()
   const sliderId = useId()
   const accentId = useId()
+  const droneNoteId = useId()
+  const droneLevelId = useId()
+  const drone = useDrone()
+  const droneNote = droneRoot(drone)
+  const droneOn = drone.mode !== 'off'
+  const droneLevel = `${Math.round(drone.level * 100)}%`
   const dock = useRef<HTMLElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const taps = useRef<number[]>([])
@@ -84,7 +100,7 @@ export function Metronome({ settings, running }: Props) {
   }, [open, settings])
 
   return (
-    <section ref={dock} className={styles.dock} aria-label="Metronome">
+    <section ref={dock} className={styles.dock} aria-label="Metronome and drone">
       <div id={panelId} className={styles.panel} hidden={!open}>
         <div className={styles.tempo}>
           <button
@@ -164,6 +180,42 @@ export function Metronome({ settings, running }: Props) {
             Accent beat 1
           </label>
         </div>
+
+        <div className={styles.drone}>
+          <Segmented legend="Drone" options={DRONE_OPTIONS} value={drone.mode} onChange={setDroneMode} />
+          <div className={styles.field}>
+            <label htmlFor={droneNoteId}>Note</label>
+            <select
+              id={droneNoteId}
+              className={styles.select}
+              value={droneNote}
+              onChange={(e) => setDroneRoot(e.target.value as typeof droneNote)}
+            >
+              {rootChoices(droneNote).map((c) => (
+                <option key={c.pc} value={c.value}>
+                  {prettyNote(c.value)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {/* A label wrapping the <output> would name the slider "Level 60%" and repeat it. */}
+          <div className={`${styles.field} ${styles.level}`}>
+            <span>
+              <label htmlFor={droneLevelId}>Level</label> <output htmlFor={droneLevelId}>{droneLevel}</output>
+            </span>
+            <input
+              id={droneLevelId}
+              className={styles.slider}
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={drone.level}
+              aria-valuetext={droneLevel}
+              onChange={(e) => setDroneLevel(Number(e.target.value))}
+            />
+          </div>
+        </div>
       </div>
 
       <div className={styles.pill}>
@@ -182,7 +234,7 @@ export function Metronome({ settings, running }: Props) {
           className={styles.toggle}
           aria-expanded={open}
           aria-controls={panelId}
-          aria-label={`Metronome settings, ${bpm} BPM`}
+          aria-label={`Metronome and drone settings, ${bpm} BPM${droneOn ? `, drone on ${prettyNote(droneNote)}` : ''}`}
           onClick={() => setOpen(!open)}
         >
           <span className={styles.bpm}>{bpm}</span>
@@ -192,6 +244,12 @@ export function Metronome({ settings, running }: Props) {
           <span className={styles.chevron} aria-hidden="true" />
         </button>
         <BeatDots beats={beatsPerBar} accent={accent} />
+        {droneOn && (
+          <span className={styles.droneBadge} aria-hidden="true">
+            Drone {prettyNote(droneNote)}
+            {drone.mode === 'fifth' ? ' + 5th' : ''}
+          </span>
+        )}
       </div>
     </section>
   )
