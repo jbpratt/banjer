@@ -1,12 +1,19 @@
 import { useSyncExternalStore } from 'react'
 import { createAudioEngine } from '../audio/index.ts'
-import type { AudioEngine, MetronomeConfig } from '../audio/index.ts'
+import type { AudioEngine, AuditionOptions, MetronomeConfig } from '../audio/index.ts'
+import type { Midi } from '../domain/types.ts'
 
 let engine: AudioEngine | null = null
 
 /** The one engine for the whole app, created on first use. */
 export function getEngine(): AudioEngine {
   return (engine ??= createAudioEngine())
+}
+
+/** Play a strum (one or more scheduled audition calls, e.g. from `strumPlan`). */
+export function playSteps(steps: readonly (AuditionOptions & { midis: readonly Midi[] })[]): void {
+  const e = getEngine()
+  for (const { midis, ...opts } of steps) if (midis.length > 0) e.audition(midis, opts)
 }
 
 /** Unlock audio on the first pointer or key gesture. Returns a remover for the listeners. */
@@ -24,6 +31,65 @@ export function installUnlock(): () => void {
   // Removing must not unlock: StrictMode runs this cleanup at mount, with no gesture.
   return remove
 }
+
+/** Whether a key event belongs to a text field or other control that uses Escape itself. */
+function inField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return target.isContentEditable || target.closest('input, textarea, select') !== null
+}
+
+/**
+ * Escape silences every note still ringing or scheduled (not the metronome). It never
+ * prevents the event, so the metronome panel's own Escape-to-close still works; inside a
+ * field, Escape is left alone. Returns a remover.
+ */
+export function installEscapeStop(): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || inField(e.target)) return
+    engine?.stop()
+  }
+  window.addEventListener('keydown', onKey)
+  return () => window.removeEventListener('keydown', onKey)
+}
+
+// ── Screen wake lock while the metronome runs ──────────────────────────────
+
+let wakeLock: WakeLockSentinel | null = null
+let wantWakeLock = false
+
+function requestWakeLock(): void {
+  if (!wantWakeLock || wakeLock || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return
+  if (document.visibilityState !== 'visible') return
+  navigator.wakeLock
+    .request('screen')
+    .then((lock) => {
+      if (!wantWakeLock) {
+        void lock.release().catch(() => {})
+        return
+      }
+      wakeLock = lock
+      // The browser drops the lock when the page is hidden; visibilitychange asks again.
+      lock.addEventListener('release', () => {
+        if (wakeLock === lock) wakeLock = null
+      })
+    })
+    .catch(() => {})
+}
+
+function releaseWakeLock(): void {
+  wantWakeLock = false
+  const lock = wakeLock
+  wakeLock = null
+  void lock?.release().catch(() => {})
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && engine?.metronome.isRunning()) requestWakeLock()
+  })
+}
+
+// ── Metronome ──────────────────────────────────────────────────────────────
 
 const metronomeListeners = new Set<() => void>()
 
@@ -48,16 +114,19 @@ export function useMetronomeRunning(): boolean {
   return useSyncExternalStore(subscribeMetronome, getMetronomeRunning, () => false)
 }
 
-/** Start the click from a gesture; unlocks audio too, without waiting for it. */
+/** Start the click from a gesture; unlocks audio too, without waiting for it. Keeps the screen on. */
 export function startMetronome(config: MetronomeConfig): void {
   const e = getEngine()
   void e.unlock().catch(() => {})
   e.metronome.start(config)
+  wantWakeLock = true
+  requestWakeLock()
   notifyMetronome()
 }
 
 export function stopMetronome(): void {
   getEngine().metronome.stop()
+  releaseWakeLock()
   notifyMetronome()
 }
 
@@ -66,5 +135,6 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     engine?.stop()
     engine?.metronome.stop()
+    releaseWakeLock()
   })
 }
