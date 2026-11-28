@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { getEngine } from '../audio.ts'
-import { acquireMic, micErrorText, micLatency, releaseMic } from '../micCheck.ts'
+import { acquireMic, micErrorText, micLatency } from '../mic.ts'
 import { useSettings } from '../settingsStore.ts'
 import {
   TARGET,
@@ -91,30 +91,26 @@ export function TimingMeter() {
   }, [state.kind])
 
   // Let go of the mic when the meter goes away (the metronome stopped).
-  const holding = useRef(false)
+  const lease = useRef<(() => void) | null>(null)
   useEffect(
     () => () => {
-      if (holding.current) {
-        holding.current = false
-        releaseMic()
-      }
+      lease.current?.()
+      lease.current = null
     },
     [],
   )
 
   async function toggle(on: boolean) {
     if (!on) {
-      if (holding.current) {
-        holding.current = false
-        releaseMic()
-      }
+      lease.current?.()
+      lease.current = null
       setHeard(null)
       return setState({ kind: 'off' })
     }
     setState({ kind: 'starting' })
     const r = await acquireMic()
     if (!r.ok) return setState({ kind: 'error', text: micErrorText(r.error, r.message) })
-    holding.current = true
+    lease.current = r.release
     setState({ kind: 'on' })
   }
 

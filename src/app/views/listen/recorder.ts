@@ -1,12 +1,11 @@
 // Records a take from the mic, lined up on the AudioContext clock with what it was played
 // over: the loop from its top, or a bar of metronome count-in. Engine glue only; the
-// arithmetic is in takes.ts. Error wording comes from app/mic.ts, which could also take over
-// the mic start/stop bookkeeping here.
+// arithmetic is in takes.ts. The mic is shared through app/mic.ts, so recording doesn't stop
+// it under the dock's timing meter.
 import type { AudioEngine, Looper, LoopRegion, MetronomeConfig } from '../../../audio/index.ts'
 import { startMetronome, stopMetronome } from '../../audio.ts'
-import { micErrorHelp } from '../../mic.ts'
+import { acquireMic, micErrorText } from '../../mic.ts'
 import {
-  LOOPER_LEAD_S,
   MAX_TAKE_S,
   TAKE_MARGIN_S,
   assemble,
@@ -133,10 +132,9 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
 
   /** Start the mic and collect its blocks; resolves once the clock has a few blocks. */
   async function openMic(myGen: number): Promise<ReturnType<typeof createContextClock> | null> {
-    const wasRunning = engine.mic.isRunning()
-    const res = await engine.mic.start()
+    const res = await acquireMic(engine.mic)
     if (myGen !== gen) {
-      if (!wasRunning && res.ok) engine.mic.stop()
+      if (res.ok) res.release()
       return null
     }
     if (!res.ok) {
@@ -144,12 +142,11 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
       run = null
       if (res.error === 'aborted') set({ ...IDLE })
       else {
-        const help = micErrorHelp(res.error, res.message)
-        set({ ...IDLE, error: `${help.title}. ${help.fix.replace(/press Start listening/i, 'press Record')}` })
+        set({ ...IDLE, error: micErrorText(res.error, res.message, 'Record') })
       }
       return null
     }
-    if (!wasRunning) cleanups.push(() => engine.mic.stop())
+    cleanups.push(res.release)
     const clock = createContextClock()
     let ready: (() => void) | null = null
     const enough = new Promise<void>((resolve) => (ready = resolve))
@@ -225,17 +222,22 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
       }
       const r = run
       r.maxFrames = Math.round(MAX_TAKE_S * rate)
-      const perf = performance.now() / 1000
-      looper.play()
-      r.cue = clock.at(perf) + LOOPER_LEAD_S
+      // The looper books the loop's top on the context clock the mic blocks are stamped on.
+      const cue = looper.play()
       cleanups.push(() => looper.stop())
+      if (cue === null) {
+        finish(false)
+        set({ error: 'The loop wasn’t ready to play. Try again.' })
+        return
+      }
+      r.cue = cue
       set({ phase: 'recording', seconds: 0 })
       // Sample the looper's own output-latency allowance during the first pass.
       let raf = 0
       const sample = () => {
         if (myGen !== gen || !r.region) return
         const pos = looper.position()
-        const now = clock.at(performance.now() / 1000)
+        const now = engine.timing().currentTime
         if (pos !== null && r.cue !== null) {
           const lat = outputLatencyFrom(r.cue, now, pos, r.region, r.speed)
           if (lat !== null) r.latencies.push(lat)

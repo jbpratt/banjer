@@ -34,7 +34,7 @@ interface Props {
 /**
  * The mic views: a banjo tuner, a note lens, and call-and-response. The mic checks, it doesn't
  * grade: everything shown is a fact about what was heard, kept for this visit only. Leaving
- * the view stops the mic.
+ * the view lets go of the mic (it stays on if the dock is still using it).
  */
 export function Tune({ route, settings }: Props) {
   const mode = route.mode ?? 'tuner'

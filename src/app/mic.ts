@@ -1,11 +1,15 @@
 /**
- * Shared mic plumbing for views that listen: start/stop with typed failures, plain-language
- * fixes, a level meter, pitch subscriptions, and a gate that keeps the mic from hearing the
- * app's own sound. The pure helpers at the top are tested; the hooks wrap `getEngine().mic`.
+ * The app's one mic owner. Views share the engine's mic through leases: `acquireMic` starts
+ * (or joins) it, each lease's `release` lets go, and the mic stops when the last holder does,
+ * so leaving one view never cuts another off (the dock's timing meter keeps listening while
+ * you leave Tune). Also: plain-language failures, a level meter, pitch subscriptions, the
+ * latency the timing meter corrects by, and a gate that keeps the mic from hearing the app.
+ * The pure helpers and the share are tested; the hooks wrap `getEngine().mic`.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { MicError, MicSettings, PitchEvent, PitchTrackOptions } from '../audio/index.ts'
+import type { Mic, MicError, MicSettings, PitchEvent, PitchTrackOptions } from '../audio/index.ts'
 import { getEngine } from './audio.ts'
+import type { Settings } from './settings.ts'
 
 // ── Pure helpers ───────────────────────────────────────────────────────────────────────
 
@@ -15,12 +19,17 @@ export interface MicHelp {
   fix: string
 }
 
-export function micErrorHelp(error: MicError, message = ''): MicHelp {
+/**
+ * `retry` names the control that starts the mic where the message shows ("Record"); without
+ * it the fix just says "try again".
+ */
+export function micErrorHelp(error: MicError, message = '', retry?: string): MicHelp {
+  const again = retry ? `press ${retry} again` : 'try again'
   switch (error) {
     case 'denied':
       return {
         title: 'Mic access is blocked',
-        fix: 'Allow the microphone for this site (the lock or camera icon in the address bar, or the browser’s site settings), then press Start listening again.',
+        fix: `Allow the microphone for this site (the lock or camera icon in the address bar, or the browser’s site settings), then ${again}.`,
       }
     case 'insecure':
       return {
@@ -30,12 +39,12 @@ export function micErrorHelp(error: MicError, message = ''): MicHelp {
     case 'no-device':
       return {
         title: 'No microphone found',
-        fix: 'Plug in or turn on a mic (or a headset), check it is enabled in your system’s sound settings, then try again.',
+        fix: `Plug in or turn on a mic (or a headset), check it is enabled in your system’s sound settings, then ${again}.`,
       }
     case 'busy':
       return {
         title: 'The mic is in use or blocked by the system',
-        fix: 'Close other apps or tabs using it (calls, recorders), check the system’s privacy settings allow this browser, then try again.',
+        fix: `Close other apps or tabs using it (calls, recorders), check the system’s privacy settings allow this browser, then ${again}.`,
       }
     case 'unsupported':
       return {
@@ -43,10 +52,22 @@ export function micErrorHelp(error: MicError, message = ''): MicHelp {
         fix: 'Try a current Chrome, Edge, Firefox or Safari.',
       }
     case 'aborted':
-      return { title: 'Stopped before the mic opened', fix: 'Press Start listening to try again.' }
+      return { title: 'Stopped before the mic opened', fix: retry ? `Press ${retry} to try again.` : 'Start the mic again to try.' }
     case 'failed':
       return { title: 'Couldn’t open the mic', fix: message ? `The browser said: ${message}` : 'Try again, or reload the page.' }
   }
+}
+
+/** One line for a failed start: the help's title and fix. */
+export function micErrorText(error: MicError, message = '', retry?: string): string {
+  const h = micErrorHelp(error, message, retry)
+  return `${h.title}. ${h.fix}`
+}
+
+/** The latency to correct onsets by, seconds, and whether it was measured. */
+export function micLatency(s: Pick<Settings, 'micLatencyMs' | 'micLatencySource'>): { seconds: number; ms: number; measured: boolean } {
+  const ms = s.micLatencyMs ?? 40
+  return { seconds: ms / 1000, ms: Math.round(ms), measured: s.micLatencyMs !== null && s.micLatencySource === 'measured' }
 }
 
 /** A warning when the browser is processing the mic, or null when the input is raw. */
@@ -103,6 +124,86 @@ export function createPlaybackGate(): PlaybackGate {
   }
 }
 
+// ── Sharing ────────────────────────────────────────────────────────────────────────────
+
+/** A hold on the mic. `release` is idempotent, and a no-op once the mic has stopped anyway. */
+export type MicLease =
+  | { ok: true; settings: MicSettings; release: () => void }
+  | { ok: false; error: MicError; message: string }
+
+export type MicPort = Pick<Mic, 'start' | 'stop' | 'onStateChange'>
+
+export interface MicShare {
+  /** Start (or join) the mic from a gesture. Release a successful lease when done. */
+  acquire(): Promise<MicLease>
+  /** Leases held or being opened. */
+  holders(): number
+}
+
+/**
+ * Ref-counted access to one mic. Leases still opening count, so a holder letting go can't
+ * stop the mic under a start in flight. The mic stopping for any reason (the device going
+ * away) lapses every lease.
+ */
+export function createMicShare(mic: MicPort): MicShare {
+  let held = new Set<symbol>()
+  mic.onStateChange((running) => {
+    if (!running) held = new Set()
+  })
+  return {
+    async acquire() {
+      const id = Symbol('mic lease')
+      held.add(id)
+      const r = await mic.start()
+      if (!r.ok) {
+        held.delete(id)
+        return r
+      }
+      // Lapsed while opening (a stop, then someone reopened it): join the new holders.
+      held.add(id)
+      return {
+        ok: true,
+        settings: r.settings,
+        release: () => {
+          if (held.delete(id) && held.size === 0) mic.stop()
+        },
+      }
+    },
+    holders: () => held.size,
+  }
+}
+
+const shares = new WeakMap<MicPort, MicShare>()
+
+/** Start (or join) the shared mic, the engine's by default. Call from a gesture. */
+export function acquireMic(mic: MicPort = getEngine().mic): Promise<MicLease> {
+  let share = shares.get(mic)
+  if (!share) shares.set(mic, (share = createMicShare(mic)))
+  return share.acquire()
+}
+
+/**
+ * The headphone fallback for calibration: output + base latency plus ~10 ms for input, in ms,
+ * read from the engine's own context (call it from a gesture). 40 ms when the browser reports
+ * nothing.
+ */
+export async function estimateLatencyMs(): Promise<number> {
+  try {
+    const engine = getEngine()
+    await engine.unlock()
+    let t = engine.timing()
+    // outputLatency is only filled in once the context has run a moment.
+    if (t.outputLatency === 0) {
+      await new Promise((r) => setTimeout(r, 50))
+      t = engine.timing()
+    }
+    const out = t.outputLatency + t.baseLatency
+    return out > 0 ? Math.round(out * 1000 + 10) : 40
+  } catch {
+    return 40
+  }
+}
+
 // ── Hooks ──────────────────────────────────────────────────────────────────────────────
 
 export type MicStatus = 'idle' | 'starting' | 'running' | 'error'
@@ -130,30 +231,55 @@ function subscribeRunning(fn: () => void): () => void {
 const getRunning = () => getEngine().mic.isRunning()
 
 /**
- * The mic for one view. Stops the mic when the view unmounts (leaving the route), and
- * follows stops from anywhere else (the device going away).
+ * The mic for one view, as a lease on the shared mic: released when the view stops or
+ * unmounts, and shown as stopped when the mic stops anywhere else (the device going away).
+ * Another holder keeping the mic open doesn't make this view "running".
  */
 export function useMic(): MicControl {
   const running = useSyncExternalStore(subscribeRunning, getRunning, () => false)
   const [state, setState] = useState<MicState>(IDLE)
+  const lease = useRef<(() => void) | null>(null)
+  const attempt = useRef(0)
 
   const start = useCallback(async () => {
+    if (lease.current) return
+    const id = ++attempt.current
     setState((s) => ({ ...s, status: 'starting', error: null, message: '' }))
-    const r = await getEngine().mic.start()
-    if (r.ok) setState({ status: 'running', settings: r.settings, error: null, message: '' })
-    else if (r.error === 'aborted') setState(IDLE)
+    const r = await acquireMic()
+    if (id !== attempt.current) {
+      // Stopped or unmounted while opening.
+      if (r.ok) r.release()
+      return
+    }
+    if (r.ok) {
+      lease.current = r.release
+      setState({ status: 'running', settings: r.settings, error: null, message: '' })
+    } else if (r.error === 'aborted') setState(IDLE)
     else setState({ status: 'error', settings: null, error: r.error, message: r.message })
   }, [])
 
-  const stop = useCallback(() => {
-    getEngine().mic.stop()
-    setState(IDLE)
+  const release = useCallback(() => {
+    attempt.current++
+    lease.current?.()
+    lease.current = null
   }, [])
 
-  useEffect(() => () => getEngine().mic.stop(), [])
+  const stop = useCallback(() => {
+    release()
+    setState(IDLE)
+  }, [release])
 
-  // Running is the engine's truth: a device unplugged mid-session reads as stopped.
-  const status: MicStatus = running ? 'running' : state.status === 'running' ? 'idle' : state.status
+  useEffect(() => release, [release])
+
+  // The mic stopping anywhere lapses the lease.
+  useEffect(() => {
+    if (!running && state.status === 'running') {
+      lease.current = null
+      setState(IDLE)
+    }
+  }, [running, state.status])
+
+  const status: MicStatus = state.status === 'running' && !running ? 'idle' : state.status
   return { ...state, status, start, stop }
 }
 

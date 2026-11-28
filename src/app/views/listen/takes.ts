@@ -4,8 +4,6 @@
 import { EAR_LIMITS } from '../../../audio/index.ts'
 import type { LoopRegion } from '../../../audio/index.ts'
 
-/** The looper books play() this far after currentTime (ear/looper.ts LEAD). */
-export const LOOPER_LEAD_S = 0.03
 /** Latency when nothing is measured and nothing could be derived, seconds. */
 export const DEFAULT_LATENCY_S = 0.04
 /** Input latency on top of output latency, for the derived estimate (see audio/types.ts). */
