@@ -38,8 +38,8 @@ interface Props {
  */
 export function Tune({ route, settings }: Props) {
   const mode = route.mode ?? 'tuner'
-  const { tuning, capo, fifth, fifthRaise, labels, leftHanded } = settings
-  const setup = useMemo(() => exploreSetup({ tuning, capo, fifth, fifthRaise }), [tuning, capo, fifth, fifthRaise])
+  const { tuning, capo, fifth, fifthSpike, fifthTune, labels, leftHanded } = settings
+  const setup = useMemo(() => exploreSetup({ tuning, capo, fifth, fifthSpike, fifthTune }), [tuning, capo, fifth, fifthSpike, fifthTune])
   const mic = useMic()
   const player = useGatedPlayer()
   const listening = mic.status === 'running'
