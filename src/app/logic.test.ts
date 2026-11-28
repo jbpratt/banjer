@@ -253,6 +253,15 @@ describe('routes and settings', () => {
       leftHanded: true,
     })
   })
+  it('migrates the mic latency: absent before 2026-11-28, kept only in range', () => {
+    const p = (v: object) => parseSettings(JSON.stringify(v))
+    expect(p({ theme: 'dark' })).toMatchObject({ micLatencyMs: null, micLatencySource: 'estimated' })
+    expect(p({ micLatencyMs: 62.5, micLatencySource: 'measured' })).toMatchObject({ micLatencyMs: 62.5, micLatencySource: 'measured' })
+    expect(p({ micLatencyMs: -3 }).micLatencyMs).toBeNull()
+    expect(p({ micLatencyMs: 5000 }).micLatencyMs).toBeNull()
+    expect(p({ micLatencyMs: '40' }).micLatencyMs).toBeNull()
+    expect(p({ micLatencyMs: 40, micLatencySource: 'guessed' }).micLatencySource).toBe('estimated')
+  })
   it('parses metronome settings defensively', () => {
     const m = (metronome: unknown) => parseSettings(JSON.stringify({ metronome })).metronome
     expect(m(undefined)).toEqual(DEFAULT_SETTINGS.metronome)

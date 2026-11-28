@@ -46,7 +46,18 @@ export interface Settings {
   fifthRaise: number
   strum: StrumStyle
   metronome: MetronomeSettings
+  /**
+   * Mic loopback latency, ms: how late the mic hears a click after it is booked (output +
+   * acoustic + input). Null until Settings › Mic & timing has calibrated or estimated it.
+   */
+  micLatencyMs: number | null
+  /** `measured` from heard clicks, or `estimated` from the output latency (headphones). */
+  micLatencySource: MicLatencySource
 }
+
+export type MicLatencySource = 'measured' | 'estimated'
+/** Saved latencies outside this are ignored, ms. */
+export const MIC_LATENCY_MAX_MS = 1000
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'auto',
@@ -60,6 +71,8 @@ export const DEFAULT_SETTINGS: Settings = {
   strum: 'down',
   // Old-time tunes are mostly in 2.
   metronome: { bpm: 96, beatsPerBar: 2, subdivision: 1, accent: true, open: false },
+  micLatencyMs: null,
+  micLatencySource: 'estimated',
 }
 
 const THEMES: readonly Theme[] = ['auto', 'light', 'dark']
@@ -89,6 +102,11 @@ export function exploreSetup(s: Pick<Settings, 'tuning' | 'capo' | 'fifth'> & Pa
 
 function parseFifthRaise(v: unknown): number {
   return typeof v === 'number' && Number.isInteger(v) && v >= FIFTH_RAISE_MIN && v <= FIFTH_RAISE_MAX ? v : 0
+}
+
+/** A saved latency, ms, or null if absent or out of range (settings before 2026-11-28 have none). */
+export function parseMicLatency(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MIC_LATENCY_MAX_MS ? v : null
 }
 
 function parseMetronome(raw: unknown): MetronomeSettings {
@@ -128,6 +146,8 @@ export function parseSettings(raw: string | null): Settings {
     fifthRaise: parseFifthRaise(v.fifthRaise),
     strum: pick(v.strum, STRUMS, d.strum),
     metronome: parseMetronome(v.metronome),
+    micLatencyMs: parseMicLatency(v.micLatencyMs),
+    micLatencySource: pick(v.micLatencySource, ['measured', 'estimated'] as const, d.micLatencySource),
   }
 }
 
