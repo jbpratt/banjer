@@ -25,6 +25,7 @@ import {
   roundedPolygonPath,
   wirePoint,
   type BoardGeometry,
+  type HitTarget,
 } from './fretboardGeometry.ts'
 import { useElementWidth, usePrefersReducedMotion } from './hooks.ts'
 import { MarkerGlyph } from './Marker.tsx'
@@ -61,6 +62,9 @@ function strikeEdgeAt(g: BoardGeometry, y: number): number {
   const { layout } = g
   return layout.breakEnd + (layout.slant * (layout.boardBottom - y)) / (layout.boardBottom - layout.boardTop)
 }
+
+/** A cell, or a chime over a fret wire (Enter plays the chime instead of the cell). */
+type BoardTarget = HitTarget & { chime?: FretMarker }
 
 export function Fretboard({
   setup,
@@ -122,8 +126,19 @@ export function Fretboard({
     .filter((e): e is { m: FretMarker; i: number; p: { x: number; y: number } } => e.p !== null)
     .sort((a, b) => z(a.m) - z(b.m))
 
-  // Hit targets (explorer mode).
-  const targets = useMemo(() => (onSelect ? hitTargets(g, setup) : []), [onSelect, g, setup])
+  // Hit targets (explorer mode): every cell, then every chime over its wire. They share one
+  // roving tab stop, so the arrows step along a string through cells and wires alike.
+  const targets = useMemo((): BoardTarget[] => {
+    const cells: BoardTarget[] = onSelect ? hitTargets(g, setup) : []
+    if (!onSelectChime) return cells
+    const r = markerRadius('chime', g.d) + 4
+    const chimes = markers.flatMap((m): BoardTarget[] => {
+      if (m.role !== 'chime') return []
+      const p = wirePoint(g, setup, m.pos)
+      return p ? [{ pos: m.pos, x: p.x, y: p.y, w: 2 * r, h: 2 * r, chime: m }] : []
+    })
+    return [...cells, ...chimes]
+  }, [onSelect, onSelectChime, markers, g, setup])
   const [cursor, setCursor] = useState(0)
   /** The position whose marker shows its other label (note ↔ degree): hovered or keyboard-focused. */
   const [peek, setPeek] = useState<string | null>(null)
@@ -150,7 +165,8 @@ export function Fretboard({
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
       const t = targets[i]
-      if (t) onSelect?.(t.pos)
+      if (t?.chime) onSelectChime?.(t.chime)
+      else if (t) onSelect?.(t.pos)
     }
   }
 
@@ -419,9 +435,43 @@ export function Fretboard({
           ))}
         </g>
 
-        {/* 11. Hit targets and keyboard cursor */}
-        {onSelect &&
-          targets.map((t, i) => {
+        {/* 11. Hit targets and keyboard cursor: cells, then chimes over the wires */}
+        {targets.map((t, i) => {
+            if (t.chime) {
+              const m = t.chime
+              const pitch = noteName(Math.round(m.midi ?? soundingMidi(setup, m.pos)))
+              const k = peekKey(m)
+              return (
+                <g
+                  key={`chime-${posKey(m.pos)}`}
+                  ref={(el) => {
+                    targetRefs.current[i] = el
+                  }}
+                  className={styles.target}
+                  role="button"
+                  tabIndex={i === cur ? 0 : -1}
+                  aria-label={targetName(m.pos.string, m.pos.fret, pitch, m)}
+                  onClick={() => {
+                    setCursor(i)
+                    onSelectChime?.(m)
+                  }}
+                  onFocus={(e) => {
+                    setCursor(i)
+                    if (e.currentTarget.matches(':focus-visible')) setPeek(k)
+                  }}
+                  onBlur={() => setPeek((v) => (v === k ? null : v))}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') setPeek(k)
+                  }}
+                  onPointerLeave={() => setPeek((v) => (v === k ? null : v))}
+                  onKeyDown={(e) => onTargetKey(e, i)}
+                >
+                  <circle className={styles.hit} cx={X(t.x)} cy={t.y} r={t.w / 2} />
+                  <circle className={styles.cursor} cx={X(t.x)} cy={t.y} r={t.w / 2 + 2} />
+                </g>
+              )
+            }
+            if (!onSelect) return null
             const mk = markerAt(t.pos.string, t.pos.fret)
             const name = targetName(t.pos.string, t.pos.fret, noteName(soundingMidi(setup, t.pos)), mk)
             const ringR = (mk ? markerRadius(mk.role, d) : d / 2) + 6
@@ -457,29 +507,6 @@ export function Fretboard({
               </g>
             )
           })}
-        {onSelectChime &&
-          placed
-            .filter(({ m }) => m.role === 'chime')
-            .map(({ m, i, p }) => {
-              const pitch = noteName(Math.round(m.midi ?? soundingMidi(setup, m.pos)))
-              const k = peekKey(m)
-              return (
-                <g
-                  key={`chime-${i}`}
-                  className={styles.target}
-                  role="button"
-                  tabIndex={-1}
-                  aria-label={targetName(m.pos.string, m.pos.fret, pitch, m)}
-                  onClick={() => onSelectChime(m)}
-                  onPointerEnter={(e) => {
-                    if (e.pointerType !== 'touch') setPeek(k)
-                  }}
-                  onPointerLeave={() => setPeek((v) => (v === k ? null : v))}
-                >
-                  <circle className={styles.hit} cx={X(p.x)} cy={p.y} r={markerRadius('chime', d) + 4} />
-                </g>
-              )
-            })}
       </svg>
       {scroll && (
         <div className={styles.snaps} aria-hidden="true">

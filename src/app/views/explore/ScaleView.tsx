@@ -210,7 +210,7 @@ export function ScaleView({ setup, labels, leftHanded, controls, disclosure }: P
                   },
                 }
               : {})}
-            label={`${subject}, frets ${frets[0]} to ${frets[1]}; roots marked${chimes.length > 0 ? '; natural harmonics over the fret wires' : ''}`}
+            label={`${subject}, frets ${frets[0]} to ${frets[1]}; roots marked${chimes.length > 0 ? '; natural harmonics over the fret wires, between the notes as you arrow along a string' : ''}`}
           />
         </div>
       )}
