@@ -1,0 +1,149 @@
+/* The metronome panel's timing meter. Strokes differ by shape, not just color. Tokens only. */
+
+.timing {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-block-size: var(--hit-target);
+  font-weight: var(--font-weight-semibold);
+}
+
+.check input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  accent-color: var(--color-accent-strong);
+}
+
+.hint,
+.muted {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-ink-muted);
+}
+
+.muted {
+  margin: 0;
+}
+
+.note,
+.numbers,
+.legend {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.numbers {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.flag {
+  margin: 0;
+  padding-inline-start: var(--space-2);
+  border-inline-start: 3px solid var(--color-accent-strong);
+  font-size: var(--font-size-sm);
+}
+
+/* ── The strip: one cell per beat ─────────────────────────────────────── */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beat {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-block: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+}
+
+.window {
+  inline-size: 100%;
+  block-size: 1.25rem;
+}
+
+.base {
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.tick {
+  stroke: var(--color-ink-subtle);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Over the SVG's box: same width, from the cell's top padding. */
+.marks {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: var(--space-1);
+  block-size: 1.25rem;
+  pointer-events: none;
+}
+
+.mark {
+  position: absolute;
+  inset-block-start: 50%;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  transform: translate(-50%, -50%);
+}
+
+.mark[data-stroke='bum'] {
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-strong);
+}
+
+.mark[data-stroke='brush'] {
+  background: var(--role-chord-ink);
+}
+
+.mark[data-stroke='thumb'] {
+  inline-size: 0;
+  block-size: 0;
+  border-inline: 0.3rem solid transparent;
+  border-block-end: 0.55rem solid var(--role-thumb-ink);
+}
+
+.ms {
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-muted);
+}
+
+@media (forced-colors: active) {
+  .mark[data-stroke='bum'],
+  .mark[data-stroke='brush'] {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .mark[data-stroke='thumb'] {
+    forced-color-adjust: none;
+    border-block-end-color: CanvasText;
+  }
+}

@@ -10,6 +10,7 @@ import type { MetronomeSettings } from '../settings.ts'
 import { updateSettings } from '../settingsStore.ts'
 import { clampBpm, tapTempo } from '../tempo.ts'
 import styles from './Metronome.module.css'
+import { TimingMeter } from './TimingMeter.tsx'
 
 const METER_OPTIONS = [
   { value: '2', label: '2' },
@@ -180,6 +181,8 @@ export function Metronome({ settings, running }: Props) {
             Accent beat 1
           </label>
         </div>
+
+        {running && <TimingMeter />}
 
         <div className={styles.drone}>
           <Segmented legend="Drone" options={DRONE_OPTIONS} value={drone.mode} onChange={setDroneMode} />
