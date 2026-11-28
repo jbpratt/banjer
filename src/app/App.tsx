@@ -7,6 +7,7 @@ import type { Route } from './routes.ts'
 import { useSettings, useTheme } from './settingsStore.ts'
 import styles from './App.module.css'
 import { Explore } from './views/explore/Explore.tsx'
+import { Listen } from './views/listen/Listen.tsx'
 import { Metronome } from './views/Metronome.tsx'
 import { Settings } from './views/Settings.tsx'
 
@@ -24,8 +25,9 @@ function useRoute(): Route {
   return useMemo(() => parseRoute(hash), [hash])
 }
 
-const NAV: { view: 'explore' | 'settings'; label: string }[] = [
+const NAV: { view: 'explore' | 'listen' | 'settings'; label: string }[] = [
   { view: 'explore', label: 'Explore' },
+  { view: 'listen', label: 'Listen' },
   { view: 'settings', label: 'Settings' },
 ]
 
@@ -46,6 +48,7 @@ export function App() {
   // Explore titles itself per chord or key; the other views are fixed.
   useEffect(() => {
     if (route.view === 'settings') document.title = 'Settings · Banjer'
+    else if (route.view === 'listen') document.title = 'Listen · Banjer'
     else if (route.view === 'gallery') document.title = 'Gallery · Banjer'
   }, [route.view])
 
@@ -90,6 +93,7 @@ export function App() {
         {route.view === 'explore' && (
           <Explore content={content} settings={settings} route={route} onRoute={(r) => window.location.replace(formatRoute(r))} />
         )}
+        {route.view === 'listen' && <Listen route={route} />}
         {route.view === 'settings' && <Settings settings={settings} />}
       </main>
       {/* In the shell, not in a view, so the click keeps going across routes. */}
