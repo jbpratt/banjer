@@ -6,6 +6,7 @@ import { renderPluck } from './dsp.ts'
 import { createDrone } from './ear/drone.ts'
 import { createLooper } from './ear/looper.ts'
 import { createLoopWorker, inlineRenderer, type LoopRenderer } from './ear/render.ts'
+import { createMic } from './listen/mic.ts'
 import { createMetronome } from './metronome.ts'
 import { BACKGROUND, createWorkerRenderer, type PluckRenderer } from './render.ts'
 import { TONE, type Variant } from './tone.ts'
@@ -356,5 +357,6 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
     metronome,
     drone,
     createLooper: () => createLooper(mixGraph, { renderer: loops() }),
+    mic: createMic(() => ensureGraph().ctx, metronome),
   }
 }

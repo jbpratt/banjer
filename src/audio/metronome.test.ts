@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAudioEngine } from './engine.ts'
 import { initialPlan, planTicks, renderClick, withUpdate, type PlanState, type PlannedTick } from './metronome.ts'
 import { TONE } from './tone.ts'
-import type { MetronomeConfig, Tick } from './types.ts'
+import type { MetronomeConfig, ScheduledClick, Tick } from './types.ts'
 
 const cfg = (c: Partial<MetronomeConfig> = {}): MetronomeConfig => ({
   bpm: 120,
@@ -292,6 +292,34 @@ describe('metronome wiring', () => {
     const count = ctx.started.length
     await advance(ctx, 500)
     expect(ctx.started.length).toBe(count)
+  })
+
+  it('reports each booked click with its exact audio time, and null when they are cancelled', async () => {
+    const engine = createAudioEngine({ renderer: null })
+    const seen: (ScheduledClick | null)[] = []
+    const off = engine.metronome.onSchedule((c) => seen.push(c))
+    engine.metronome.start(cfg({ bpm: 120, beatsPerBar: 2, subdivision: 2 }))
+    const ctx = FakeContext.last!
+    // Booked at start(), ahead of time, before any tick is heard.
+    expect(seen).toEqual([{ time: expect.closeTo(0.05, 9), beat: 0, sub: 0 }])
+    await advance(ctx, 800)
+    const clicks = seen.filter((c): c is ScheduledClick => c !== null)
+    expect(clicks.map((c) => c.time)).toEqual(ctx.started.map((s) => s.startAt))
+    expect(clicks.slice(0, 4).map((c) => [c.beat, c.sub])).toEqual([
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ])
+    engine.metronome.start(cfg({ bpm: 120 }))
+    expect(seen.at(-2)).toBeNull()
+    expect(seen.at(-1)).toMatchObject({ beat: 0, sub: 0 })
+    engine.metronome.stop()
+    expect(seen.at(-1)).toBeNull()
+    const count = seen.length
+    engine.metronome.stop()
+    expect(seen.length).toBe(count)
+    off()
   })
 
   it('ignores update() when stopped and restarts from beat 1', async () => {
