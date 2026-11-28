@@ -259,3 +259,51 @@
     border-color: ButtonText;
   }
 }
+
+/* ── Drone: mode, note and level in one row under the click options ───── */
+.drone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3) var(--space-4);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.field output {
+  font-weight: var(--font-weight-regular);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-muted);
+}
+
+.level {
+  flex: 1;
+  min-inline-size: 8rem;
+}
+
+.select {
+  min-block-size: var(--hit-target);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-weight: var(--font-weight-regular);
+}
+
+/* Text, not a colored dot: the drone is on, and on which note. */
+.droneBadge {
+  margin-inline-start: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
