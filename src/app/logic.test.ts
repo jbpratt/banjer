@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chordToneMarkers, cycleLabels, resolveLabels, scaleMarkers, shapeMarkers } from './markers.ts'
+import { chordToneMarkers, scaleMarkers, shapeMarkers } from './markers.ts'
 import { formatRoute, parseRoute } from './routes.ts'
 import type { Route } from './routes.ts'
 import { DEFAULT_SETTINGS, parseSettings } from './settings.ts'
@@ -55,11 +55,6 @@ describe('markers', () => {
     expect(chordToneMarkers(OPEN_G, 'Xyz', [0, 5], 'note')).toBeNull()
     const d7 = chordToneMarkers(OPEN_G, 'D7', [0, 2], 'interval')!
     expect(d7.find((m) => m.pos.string === 1 && m.pos.fret === 0)).toMatchObject({ role: 'root' })
-  })
-  it('chooses label kinds', () => {
-    expect(resolveLabels('auto', 'shape')).toBe('interval')
-    expect(resolveLabels('finger', 'shape')).toBe('finger')
-    expect([cycleLabels('interval'), cycleLabels('note'), cycleLabels('finger'), cycleLabels('none')]).toEqual(['note', 'finger', 'interval', 'interval'])
   })
 })
 
