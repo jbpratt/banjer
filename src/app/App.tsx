@@ -50,6 +50,22 @@ const NAV: { view: 'explore' | 'tune' | 'listen' | 'settings'; label: string }[]
   { view: 'settings', label: 'Settings' },
 ]
 
+/** Settings' icon: on phones it stands in for the word, which stays as the link's name. */
+function GearIcon() {
+  return (
+    <svg className={styles.navIcon} viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+        d="M10.3 2.8h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"
+      />
+      <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
 export function App() {
   const [route, navCount] = useRoute()
   const settings = useSettings()
@@ -101,8 +117,14 @@ export function App() {
           <ul className={styles.nav} role="list">
             {NAV.map((n) => (
               <li key={n.view}>
-                <a className={styles.navLink} href={n.view === 'explore' ? exploreHref : formatRoute({ view: n.view })}aria-current={route.view === n.view ? 'page' : undefined}>
-                  {n.label}
+                <a
+                  className={styles.navLink}
+                  href={n.view === 'explore' ? exploreHref : formatRoute({ view: n.view })}
+                  aria-current={route.view === n.view ? 'page' : undefined}
+                  data-icon={n.view === 'settings' ? '' : undefined}
+                >
+                  {n.view === 'settings' && <GearIcon />}
+                  <span className={styles.navText}>{n.label}</span>
                 </a>
               </li>
             ))}
