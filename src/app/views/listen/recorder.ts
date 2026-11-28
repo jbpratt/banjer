@@ -1,9 +1,10 @@
 // Records a take from the mic, lined up on the AudioContext clock with what it was played
 // over: the loop from its top, or a bar of metronome count-in. Engine glue only; the
-// arithmetic is in takes.ts. (A small local helper; the app-wide mic module can replace the
-// start/stop bookkeeping here once it lands.)
+// arithmetic is in takes.ts. Error wording comes from app/mic.ts, which could also take over
+// the mic start/stop bookkeeping here.
 import type { AudioEngine, Looper, LoopRegion, MetronomeConfig } from '../../../audio/index.ts'
 import { startMetronome, stopMetronome } from '../../audio.ts'
+import { micErrorHelp } from '../../mic.ts'
 import {
   LOOPER_LEAD_S,
   MAX_TAKE_S,
@@ -52,14 +53,6 @@ export interface CapturedTake {
 let lastOutputLatency: number | null = null
 
 const IDLE: RecorderStatus = { phase: 'idle', beat: null, seconds: 0, error: null }
-
-const MIC_ERRORS: Record<string, string> = {
-  insecure: 'The mic needs a secure (https) page.',
-  unsupported: 'This browser can’t record from the mic.',
-  denied: 'Mic access was refused. Allow it in the browser’s site settings, then try again.',
-  'no-device': 'No mic found.',
-  busy: 'The mic is in use by another app.',
-}
 
 export interface Recorder {
   status(): RecorderStatus
@@ -149,7 +142,11 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
     if (!res.ok) {
       teardown()
       run = null
-      set({ ...IDLE, error: MIC_ERRORS[res.error] ?? `Couldn’t start the mic: ${res.message}` })
+      if (res.error === 'aborted') set({ ...IDLE })
+      else {
+        const help = micErrorHelp(res.error, res.message)
+        set({ ...IDLE, error: `${help.title}. ${help.fix.replace(/press Start listening/i, 'press Record')}` })
+      }
       return null
     }
     if (!wasRunning) cleanups.push(() => engine.mic.stop())
