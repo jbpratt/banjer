@@ -7,7 +7,7 @@ import type { ScaleId } from '../domain/types.ts'
 import { SCALES, isSpelledNote } from '../theory/index.ts'
 import type { SpelledNote } from '../theory/index.ts'
 import { formatRoute, parseRoute } from './routes.ts'
-import type { ExploreMode } from './routes.ts'
+import type { ExploreMode, Route } from './routes.ts'
 import { readStorage, writeStorage } from './storage.ts'
 
 export interface ScalesState {
@@ -63,7 +63,9 @@ export function parseExploreMemory(raw: string | null): ExploreMemory {
     const x = h?.[m]
     if (typeof x !== 'string') continue
     const r = parseRoute(x)
-    if (r.view === 'explore' && r.mode === m) hashes[m] = formatRoute({ view: 'explore', mode: m, ...(r.subject ? { subject: r.subject } : {}) })
+    if (r.view === 'explore' && r.mode === m) {
+      hashes[m] = formatRoute({ view: 'explore', mode: m, ...(r.subject ? { subject: r.subject } : {}), ...(r.keyMode ? { keyMode: r.keyMode } : {}) })
+    }
   }
   const last = MODES.find((m) => m === v?.last) ?? null
   return { last, hashes, scales: parseScales(v?.scales) }
@@ -77,9 +79,11 @@ function save(next: ExploreMemory): void {
   writeStorage(KEY, JSON.stringify(memory))
 }
 
-/** Remember the route now showing in `mode`. */
-export function rememberExplore(mode: ExploreMode, subject: string | undefined): void {
-  const hash = formatRoute({ view: 'explore', mode, ...(subject ? { subject } : {}) })
+type KeyMode = Extract<Route, { view: 'explore' }>['keyMode']
+
+/** Remember the route now showing in `mode` (with the key's mode, in Keys). */
+export function rememberExplore(mode: ExploreMode, subject: string | undefined, keyMode?: KeyMode): void {
+  const hash = formatRoute({ view: 'explore', mode, ...(subject ? { subject } : {}), ...(keyMode ? { keyMode } : {}) })
   if (memory.last === mode && memory.hashes[mode] === hash) return
   save({ ...memory, last: mode, hashes: { ...memory.hashes, [mode]: hash } })
 }
