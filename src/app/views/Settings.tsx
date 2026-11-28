@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { LatencyEstimate, MicSettings } from '../../audio/index.ts'
 import { getEngine, startMetronome, stopMetronome } from '../audio.ts'
-import { acquireMic, estimateLatencyMs, micErrorText, processingOn, releaseMic, useMicLevel } from '../micCheck.ts'
+import { LEVEL_FLOOR_DB, rawInputWarning, useMicLevel } from '../mic.ts'
+import { acquireMic, estimateLatencyMs, micErrorText, releaseMic } from '../micCheck.ts'
 import type { Settings as S } from '../settings.ts'
 import { updateSettings } from '../settingsStore.ts'
 import mt from './MicTiming.module.css'
@@ -141,7 +142,6 @@ function MicTiming({ settings }: { settings: S }) {
 
   const on = mic.kind === 'on'
   const input = on ? mic.input : null
-  const processing = input ? processingOn(input) : []
   const stored = settings.micLatencyMs
   const storedText =
     stored === null
@@ -149,7 +149,9 @@ function MicTiming({ settings }: { settings: S }) {
       : settings.micLatencySource === 'measured'
         ? `${Math.round(stored)} ms, measured from heard clicks.`
         : `About ${Math.round(stored)} ms, estimated; timing readings are approximate.`
-  const levelText = level === null ? '' : `${level < 0 ? '−' : ''}${Math.abs(level)} dB`
+  const db = Math.round(level)
+  const levelText = db <= LEVEL_FLOOR_DB ? 'silent' : `${db < 0 ? '−' : ''}${Math.abs(db)} dB`
+  const warning = rawInputWarning(input)
 
   return (
     <fieldset className={styles.fieldset}>
@@ -182,26 +184,21 @@ function MicTiming({ settings }: { settings: S }) {
             <dt>Sample rate</dt>
             <dd>{(input.sampleRate / 1000).toFixed(1)} kHz</dd>
             <dt>Processing</dt>
-            <dd>{input.raw ? 'Off (raw input)' : `On: ${processing.join(', ') || 'reported by the browser'}`}</dd>
+            <dd>{input.raw ? 'Off (raw input)' : 'On'}</dd>
           </dl>
-          {!input.raw && (
-            <p className={mt.warning}>
-              The browser kept some processing on. Echo cancellation can swallow the metronome and sustained notes, auto gain
-              pumps the level, and noise suppression smears attacks, so checks may be less sure.
-            </p>
-          )}
+          {warning && <p className={mt.warning}>{warning}</p>}
           <div className={styles.field}>
             <span>
               Level <output>{levelText}</output>
             </span>
             <meter
               className={mt.meter}
-              min={-90}
+              min={LEVEL_FLOOR_DB}
               max={0}
               low={-50}
               high={-6}
               optimum={-20}
-              value={level ?? -90}
+              value={level}
               aria-valuetext={levelText}
             />
           </div>

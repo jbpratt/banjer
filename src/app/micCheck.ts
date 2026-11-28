@@ -1,37 +1,15 @@
-// Mic start/stop and latency helpers for the chord check, the timing meter and Settings.
-// Kept apart from the Tune view's helper for now; the two get unified later.
-import { useEffect, useState } from 'react'
-import type { MicError, MicSettings, MicStartResult } from '../audio/index.ts'
+// Mic sharing and latency helpers for the chord check, the timing meter and Settings. These
+// can be mounted together (the meter lives in the dock), so they share the mic by count rather
+// than through mic.ts's useMic, which stops it when any one view unmounts.
+import type { MicError, MicStartResult } from '../audio/index.ts'
 import { getEngine } from './audio.ts'
+import { micErrorHelp } from './mic.ts'
 import type { Settings } from './settings.ts'
 
-/** What to tell the learner when the mic won't start. */
+/** One line for a failed start, from the shared help text. */
 export function micErrorText(error: MicError, message = ''): string {
-  switch (error) {
-    case 'unsupported':
-      return 'This browser has no mic input for web pages (getUserMedia or AudioWorklet is missing).'
-    case 'insecure':
-      return 'The mic only works over https or on localhost.'
-    case 'denied':
-      return 'Mic access is blocked. Allow it from the address bar’s site settings, then try again.'
-    case 'no-device':
-      return 'No microphone found. Plug one in or pick one in your system settings.'
-    case 'busy':
-      return 'The microphone is in use by another app or blocked by the system.'
-    case 'aborted':
-      return 'The mic was stopped before it started.'
-    case 'failed':
-      return message ? `The mic didn’t start: ${message}` : 'The mic didn’t start.'
-  }
-}
-
-/** The input processing the browser left on, for a warning ("echo cancellation, AGC"). */
-export function processingOn(s: MicSettings): string[] {
-  const on: string[] = []
-  if (s.echoCancellation) on.push('echo cancellation')
-  if (s.noiseSuppression) on.push('noise suppression')
-  if (s.autoGainControl) on.push('auto gain')
-  return on
+  const h = micErrorHelp(error, message)
+  return `${h.title}. ${h.fix}`
 }
 
 // Users share one mic: it stops when the last of them lets go.
@@ -86,32 +64,4 @@ export async function estimateLatencyMs(): Promise<number> {
 export function micLatency(s: Pick<Settings, 'micLatencyMs' | 'micLatencySource'>): { seconds: number; ms: number; measured: boolean } {
   const ms = s.micLatencyMs ?? 40
   return { seconds: ms / 1000, ms: Math.round(ms), measured: s.micLatencyMs !== null && s.micLatencySource === 'measured' }
-}
-
-/** Input level, dBFS (RMS of the last block, updated per frame), while `active`; null otherwise. */
-export function useMicLevel(active: boolean): number | null {
-  const [db, setDb] = useState<number | null>(null)
-  useEffect(() => {
-    if (!active) {
-      setDb(null)
-      return
-    }
-    let latest = -Infinity
-    let frame = 0
-    const off = getEngine().mic.subscribe((b) => {
-      let sum = 0
-      for (let i = 0; i < b.samples.length; i++) sum += b.samples[i]! * b.samples[i]!
-      latest = 10 * Math.log10(sum / Math.max(1, b.samples.length) + 1e-12)
-    })
-    const loop = () => {
-      setDb(Math.round(Math.max(-90, latest)))
-      frame = requestAnimationFrame(loop)
-    }
-    frame = requestAnimationFrame(loop)
-    return () => {
-      off()
-      cancelAnimationFrame(frame)
-    }
-  }, [active])
-  return db
 }
