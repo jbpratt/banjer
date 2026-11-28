@@ -71,9 +71,19 @@ quality. Claude extends it as the learner's theory grows.
 - **Static-build friendly.** No backend; settings (including Explore's tuning) live in
   `localStorage`.
 
+## Listening and recording (added 2026-11-28 by request)
+
+- **The mic checks, it doesn't grade.** Tuning, "which notes sounded", and timing are shown as
+  facts against what the app expects (the tuning, the chord on screen, the click). No scores,
+  streaks, or history; drill results last for the session only.
+- **Takes and loops are scratch.** A recording or a loop belongs to the thing it was made for,
+  with no dates or stats, so it never becomes a practice log. Export a take to keep it.
+- **Hand-rolled DSP.** Pitch, onsets, time-stretch and resampling are pure, Node-tested code in
+  `src/audio`. No GPL/LGPL audio libraries and no ML runtime.
+
 ## Non-goals for v1
 
-- Mic listening or grading
+- Grading, scores, or timing history from the mic
 - Lessons, practice queues, or progress tracking (removed 2026-11-21 by request)
 - Accounts, sync, or any backend
 - Playback of tunes or tab (removed 2026-11-21 by request)
