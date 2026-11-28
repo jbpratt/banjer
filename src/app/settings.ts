@@ -115,12 +115,15 @@ function intIn(v: unknown, lo: number, hi: number): number {
 }
 
 /**
- * The 'tuned' 5th string. Before 2026-11 one `fifthRaise` held a spike or a retune and was
- * modelled as a spike; "Use this" mostly stored retunes, so an old `fifthRaise` becomes a retune.
+ * The 'tuned' 5th string. Before 2026-11 one `fifthRaise` held a spike (2, 4, 5) or a retune
+ * (1, 2, −1…−3). Raised values were drawn and played as spikes, so they stay spikes; lowered
+ * ones can only have been retunes.
  */
 function parseFifth(v: Record<string, unknown>): Pick<Settings, 'fifthSpike' | 'fifthTune'> {
   if (!('fifthSpike' in v) && !('fifthTune' in v) && 'fifthRaise' in v) {
-    return { fifthSpike: 0, fifthTune: intIn(v.fifthRaise, FIFTH_TUNE_MIN, FIFTH_TUNE_MAX) }
+    const r = v.fifthRaise
+    if (typeof r === 'number' && r > 0) return { fifthSpike: intIn(r, 0, FIFTH_SPIKE_MAX), fifthTune: 0 }
+    return { fifthSpike: 0, fifthTune: intIn(r, FIFTH_TUNE_MIN, 0) }
   }
   return { fifthSpike: intIn(v.fifthSpike, 0, FIFTH_SPIKE_MAX), fifthTune: intIn(v.fifthTune, FIFTH_TUNE_MIN, FIFTH_TUNE_MAX) }
 }

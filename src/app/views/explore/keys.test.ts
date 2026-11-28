@@ -162,7 +162,15 @@ describe('jam-key finder', () => {
     expect(settings).toMatchObject({ fifthSpike: 0, fifthTune: 0 })
   })
 
-  it('migrates an old tuned fifthRaise to a retune', () => {
+  it('migrates an old raised fifthRaise to a spike, as it was drawn and played', () => {
+    const old = parseSettings(JSON.stringify({ tuning: 'open-g', capo: 0, fifth: 'tuned', fifthRaise: 2 }))
+    expect(old).toMatchObject({ fifth: 'tuned', fifthSpike: 2, fifthTune: 0 })
+    const setup = exploreSetup(old)
+    expect(openMidi(setup, 5)).toBe(69) // A4: spiked at 7
+    expect(soundingMidi(setup, { string: 5, fret: 9 })).toBe(71) // fretted notes stay put
+  })
+
+  it('migrates an old lowered fifthRaise to a retune', () => {
     const old = parseSettings(JSON.stringify({ tuning: 'open-g', capo: 3, fifth: 'tuned', fifthRaise: -2 }))
     expect(old).toMatchObject({ fifth: 'tuned', fifthSpike: 0, fifthTune: -2 })
     expect(old).not.toHaveProperty('fifthRaise')
