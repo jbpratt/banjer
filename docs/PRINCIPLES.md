@@ -14,8 +14,9 @@ quality. Claude extends it as the learner's theory grows.
 
 ## Product principles
 
-1. **Explore is the product.** Chord lab, keys, and scales. No curriculum, queue, or
-   practice log.
+1. **A workbench, not a course.** Explore (chord lab, keys, scales) is the core; Listen
+   (slow a recording down, loop it, record over it) and Tune (tuner, note lens, echo) sit
+   beside it. No curriculum, queue, or practice log.
 2. **Invariants over memorization.** Show every chord as an edit of a shape you already
    know (lower the 3rd → minor; lower a root two frets → ♭7), with the degree on every
    string.
@@ -64,9 +65,9 @@ quality. Claude extends it as the learner's theory grows.
   | --- | --- | --- |
   | Domain | `src/domain` | Types only. The contract everyone builds against. |
   | Theory | `src/theory` | Pure music logic. Fully unit-tested. |
-  | Audio | `src/audio` | Web Audio banjo synth for auditioning notes and chords. No React. |
+  | Audio | `src/audio` | Web Audio banjo synth, metronome, drone, looper (`ear/`) and mic analysis (`listen/`). No React. |
   | Instrument views | `src/ui/instrument` | Fretboard, chord diagram. Props in, no global state. |
-  | App | `src/app` | Shell, Explore views, settings. |
+  | App | `src/app` | Shell, Explore, Listen and Tune views, settings, the shared mic (`mic.ts`). |
   | Content | `content/` | The chord-shape library. Authored by Claude. |
 
 - **Schedule sound on the audio clock.** Notes start at `AudioContext` times (use
