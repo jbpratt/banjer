@@ -14,6 +14,7 @@ import { ChordLab } from './ChordLab.tsx'
 import styles from './Explore.module.css'
 import { KeyView } from './KeyView.tsx'
 import { exploreTitle, resolveChord, resolveKey } from './lab.ts'
+import { tunedFifthLabel } from './keys.ts'
 import { ScaleView } from './ScaleView.tsx'
 
 const TABS: { mode: ExploreMode; label: string }[] = [
@@ -53,13 +54,14 @@ interface Notice {
 
 export function Explore({ content, settings, route, onRoute }: Props) {
   const mode = route.mode ?? 'chords'
-  const { tuning, capo, fifth, labels, strum } = settings
-  const setup = useMemo(() => exploreSetup({ tuning, capo, fifth }), [tuning, capo, fifth])
+  const { tuning, capo, fifth, fifthRaise, labels, strum } = settings
+  const setup = useMemo(() => exploreSetup({ tuning, capo, fifth, fifthRaise }), [tuning, capo, fifth, fifthRaise])
   const [notice, setNotice] = useState<Notice | null>(null)
 
   // Chord and key live in the URL so Claude can link straight to "#/explore/chords/D7".
   const chord = resolveChord(mode === 'chords' ? route.subject : undefined)
   const key = resolveKey(mode === 'keys' ? route.subject : undefined)
+  const keyMode = (mode === 'keys' && route.keyMode) || 'major'
   const { root, quality } = chord.value
   const symbol = root + quality
   const routeSetup = route.setup
@@ -80,18 +82,18 @@ export function Explore({ content, settings, route, onRoute }: Props) {
     }
     if (r?.replace || routeSetup) {
       const subject = r?.replace ?? route.subject
-      onRoute({ view: 'explore', ...(route.mode ? { mode: route.mode } : {}), ...(subject ? { subject } : {}) })
+      onRoute({ view: 'explore', ...(route.mode ? { mode: route.mode } : {}), ...(subject ? { subject } : {}), ...(route.keyMode ? { keyMode: route.keyMode } : {}) })
       return
     }
     // Settled on what's shown: the header and tab links come back here.
-    rememberExplore(mode, route.subject)
+    rememberExplore(mode, route.subject, route.keyMode)
     // onRoute is a fresh closure each render; the route is what matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, route.mode, route.subject, routeSetup])
+  }, [mode, route.mode, route.subject, route.keyMode, routeSetup])
 
   useEffect(() => {
-    document.title = exploreTitle(mode, symbol, key.value)
-  }, [mode, symbol, key.value])
+    document.title = exploreTitle(mode, symbol, key.value, keyMode)
+  }, [mode, symbol, key.value, keyMode])
 
   // Once the replace lands, the notice belongs to that visit: navigating away and back to
   // the same fallback (G13 → G → G7 → G) must not bring it back.
@@ -104,7 +106,8 @@ export function Explore({ content, settings, route, onRoute }: Props) {
   // the chord belongs to most (D7 → G), not the chord's root.
   const tabHref = (m: ExploreMode): string => {
     const at = (subject?: string) => formatRoute({ view: 'explore', mode: m, ...(subject ? { subject } : {}) })
-    if (m === mode) return at(m === 'chords' ? symbol : m === 'keys' ? key.value : undefined)
+    if (m === mode && m === 'keys') return formatRoute({ view: 'explore', mode: m, subject: key.value, keyMode })
+    if (m === mode) return at(m === 'chords' ? symbol : undefined)
     if (m === 'keys' && mode === 'chords') return at(keysContaining(root, quality)[0]?.key ?? root)
     const remembered = exploreHash(m)
     if (remembered) return remembered
@@ -133,12 +136,14 @@ export function Explore({ content, settings, route, onRoute }: Props) {
           onChange={(e) => updateSettings({ capo: clampInt(e.target.value, 0, CAPO_MAX) })}
         />
       </label>
-      {capo > 0 && (
+      {(capo > 0 || fifth === 'tuned') && (
         <label className={viewStyles.field}>
           5th string
           <select value={fifth} onChange={(e) => updateSettings({ fifth: e.target.value as FifthMode })}>
-            <option value="capo">Spiked at fret {FIFTH_STRING_START + capo}</option>
+            {capo > 0 && <option value="capo">Spiked at fret {FIFTH_STRING_START + capo}</option>}
             <option value="open">Open</option>
+            {/* Set by Keys' "Use this" for a spike or retune the capo doesn't imply. */}
+            {fifth === 'tuned' && <option value="tuned">{tunedFifthLabel(setup, key.value)}</option>}
           </select>
         </label>
       )}
@@ -192,10 +197,11 @@ export function Explore({ content, settings, route, onRoute }: Props) {
           setup={setup}
           strum={strum}
           keyName={key.value}
+          keyMode={keyMode}
           labels={labels}
           leftHanded={settings.leftHanded}
           controls={shared(true)}
-          onKey={(k) => onRoute({ view: 'explore', mode: 'keys', subject: k })}
+          onKey={(k, m) => onRoute({ view: 'explore', mode: 'keys', subject: k, ...(m !== 'major' ? { keyMode: m } : {}) })}
         />
       )}
       {mode === 'scales' && <ScaleView setup={setup} labels={labels} leftHanded={settings.leftHanded} controls={shared(false)} />}

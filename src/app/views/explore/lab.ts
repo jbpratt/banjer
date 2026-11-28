@@ -12,6 +12,7 @@ import {
   isSpelledNote,
   isVoicingOf,
   majorForms,
+  MODES,
   openMidi,
   parseChord,
   pcOf,
@@ -29,7 +30,7 @@ import {
   spellInChord,
   spellInScale,
 } from '../../../theory/index.ts'
-import type { DerivedVoicing, DiatonicChord, Frets4, KeyInfo, Move, SpelledNote, TriadForm, Unreachable } from '../../../theory/index.ts'
+import type { DerivedVoicing, DiatonicChord, Frets4, KeyInfo, ModeId, Move, SpelledNote, TriadForm, Unreachable } from '../../../theory/index.ts'
 import type { FretMarker, PitchRingProps } from '../../../ui/instrument/types.ts'
 import { spokenNote } from '../../markers.ts'
 import type { ExploreMode } from '../../routes.ts'
@@ -292,11 +293,12 @@ export function labTapText(setup: Setup, pos: Position, root: SpelledNote, quali
   return `String ${pos.string}, fret ${pos.fret}, ${prettyNote(note)}${d ? ` (${degreeText(d)})` : ''}`
 }
 
-/** "String 3, fret 2, A (2)": a tapped note, spelled and numbered in the major key. */
-export function keyTapText(setup: Setup, pos: Position, key: SpelledNote): string {
+/** "String 3, fret 2, A (2)": a tapped note, spelled and numbered in the key (A dorian's G is ♭7). */
+export function keyTapText(setup: Setup, pos: Position, key: SpelledNote, mode: ModeId = 'major'): string {
+  const scale = MODES[mode].scale
   const pc = pitchClass(soundingMidi(setup, pos))
-  const d = scaleDegree(key, 'major', pc)
-  return `String ${pos.string}, fret ${pos.fret}, ${prettyNote(spellInScale(key, 'major', pc))}${d ? ` (${d})` : ''}`
+  const d = scaleDegree(key, scale, pc)
+  return `String ${pos.string}, fret ${pos.fret}, ${prettyNote(spellInScale(key, scale, pc))}${d ? ` (${prettyNote(d)})` : ''}`
 }
 
 function samePos(a: Position, b: Position): boolean {
@@ -362,21 +364,23 @@ export function labMarkers(
   return out
 }
 
-/** Key view board: the major scale numbered 1–7, with `chord`'s tones (if any) standing out. */
+/** Key view board: the key's scale numbered 1–7 (♭7 in mixolydian), with `chord`'s tones (if any) standing out. */
 export function keyMarkers(
   setup: Setup,
   key: SpelledNote,
   frets: readonly [number, number],
   chord: string | null,
   kind: LabLabels,
+  mode: ModeId = 'major',
 ): FretMarker[] {
   const parsed = chord ? parseChord(chord) : null
   const tones = parsed ? new Set(parsed.pitchClasses) : null
-  return scalePositions(setup, key, 'major', frets).map((p): FretMarker => {
+  return scalePositions(setup, key, MODES[mode].scale, frets).map((p): FretMarker => {
     const pc = pitchClass(p.midi)
     const inChord = tones?.has(pc) ?? false
     const isChordRoot = parsed ? pc === pcOf(parsed.root) : p.isRoot
-    const [label, altLabel] = kind === 'note' ? [prettyNote(p.note), p.degree] : [p.degree, prettyNote(p.note)]
+    const degree = prettyNote(p.degree)
+    const [label, altLabel] = kind === 'note' ? [prettyNote(p.note), degree] : [degree, prettyNote(p.note)]
     const text = { label, altLabel, spoken: spokenNote(p.note) }
     if (!tones) return { pos: p.pos, role: p.isRoot ? 'root' : 'scale', ...text }
     if (!inChord) return { pos: p.pos, role: 'scale', state: 'dim', stateText: 'not in the chord', ...text }
@@ -393,14 +397,17 @@ export function spellingText(root: SpelledNote, quality: string): string {
   return `${chordTitle(root, quality)} = ${chordNotes(root, quality).map(prettyNote).join(' ')}`
 }
 
-/** "D7 = D F♯ A C — degrees 5 7 2 4 of G": a diatonic chord's notes as steps of its key. */
-export function keyChordText(info: KeyInfo, c: DiatonicChord, seventh: boolean): string {
+/**
+ * "D7 = D F♯ A C — degrees 5 7 2 4 of G": a diatonic chord's notes as steps of its key.
+ * In a mode the steps are its degrees: "F = F A C — degrees ♭7 2 4 of G mixolydian".
+ */
+export function keyChordText(info: KeyInfo, c: DiatonicChord, seventh: boolean, mode: ModeId = 'major'): string {
+  const { degrees } = SCALES[MODES[mode].scale]
   const steps = (seventh ? [0, 2, 4, 6] : [0, 2, 4]).map((k) => (c.degree - 1 + k) % 7)
   const notes = steps.map((i) => prettyNote(info.notes[i]!)).join(' ')
-  return `${chordTitle(c.root, seventh ? c.seventh : c.triad)} = ${notes} — degrees ${steps.map((i) => i + 1).join(' ')} of ${prettyNote(info.key)}`
+  const of = prettyNote(info.key) + (mode === 'major' ? '' : ` ${mode}`)
+  return `${chordTitle(c.root, seventh ? c.seventh : c.triad)} = ${notes} — degrees ${steps.map((i) => prettyNote(degrees[i]!)).join(' ')} of ${of}`
 }
-
-const KEY_SEMIS = [0, 2, 4, 5, 7, 9, 11] as const
 
 /** A key chip's chord, for the ring: which chord and whether it's the 7th. */
 export interface KeyFocus {
@@ -409,18 +416,23 @@ export interface KeyFocus {
 }
 
 /**
- * The key's ring: its seven notes numbered 1–7 with the steps between them, and the focused
- * chord's tones (if any) joined in stacking order, so stacked 3rds show as every other note.
+ * The key's ring: its seven notes numbered by degree (1–7, ♭7 in mixolydian) with the steps
+ * between them, and the focused chord's tones (if any) joined in stacking order, so stacked
+ * 3rds show as every other note.
  */
-export function keyRing(info: KeyInfo, focus: KeyFocus | null): PitchRingProps {
+export function keyRing(info: KeyInfo, focus: KeyFocus | null, mode: ModeId = 'major'): PitchRingProps {
+  const def = SCALES[MODES[mode].scale]
+  const semis = def.intervals
+  const degree = (i: number) => prettyNote(def.degrees[i]!)
   const key = prettyNote(info.key)
-  const scale = `${key} major: ${info.notes.map(prettyNote).join(' ')}`
+  const modeName = mode === 'major' ? 'major' : mode
+  const scale = `${key} ${modeName}: ${info.notes.map(prettyNote).join(' ')}`
   if (!focus) {
     return {
-      notes: info.notes.map((n, i) => ({ semis: KEY_SEMIS[i]!, name: prettyNote(n), label: String(i + 1), role: i === 0 ? 'root' : 'scale' })),
+      notes: info.notes.map((n, i) => ({ semis: semis[i]!, name: prettyNote(n), label: degree(i), role: i === 0 ? 'root' : 'scale' })),
       steps: true,
       title: key,
-      subtitle: 'major',
+      subtitle: modeName,
       label: scale,
     }
   }
@@ -429,16 +441,16 @@ export function keyRing(info: KeyInfo, focus: KeyFocus | null): PitchRingProps {
   const title = chordTitle(c.root, seventh ? c.seventh : c.triad)
   return {
     notes: info.notes.map((n, i) => ({
-      semis: KEY_SEMIS[i]!,
+      semis: semis[i]!,
       name: prettyNote(n),
-      label: String(i + 1),
+      label: degree(i),
       role: i === steps[0] ? 'root' : steps.includes(i) ? 'chord' : 'scale',
     })),
     steps: true,
-    chord: steps.map((i) => KEY_SEMIS[i]!),
+    chord: steps.map((i) => semis[i]!),
     title,
-    subtitle: `${seventh ? c.numeral7 : c.numeral} in ${key}`,
-    label: `${scale}; ${title} highlighted: ${steps.map((i) => prettyNote(info.notes[i]!)).join(' ')}, degrees ${steps.map((i) => i + 1).join(' ')}`,
+    subtitle: `${seventh ? c.numeral7 : c.numeral} in ${key}${mode === 'major' ? '' : ` ${mode}`}`,
+    label: `${scale}; ${title} highlighted: ${steps.map((i) => prettyNote(info.notes[i]!)).join(' ')}, degrees ${steps.map(degree).join(' ')}`,
   }
 }
 
@@ -498,10 +510,10 @@ export function resolveKey(subject: string | undefined): Resolved<SpelledNote> {
   return { value: k, unknown: null, replace: k === subject ? null : k }
 }
 
-/** document.title for an Explore view. */
-export function exploreTitle(mode: ExploreMode, chord: string, key: SpelledNote): string {
+/** document.title for an Explore view: "A dorian · Keys · Banjer". */
+export function exploreTitle(mode: ExploreMode, chord: string, key: SpelledNote, keyMode: ModeId = 'major'): string {
   if (mode === 'chords') return `${prettyNote(chord)} · Chord lab · Banjer`
-  if (mode === 'keys') return `${prettyNote(key)} major · Keys · Banjer`
+  if (mode === 'keys') return `${prettyNote(key)} ${keyMode} · Keys · Banjer`
   return 'Scales · Banjer'
 }
 
