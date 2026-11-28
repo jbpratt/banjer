@@ -14,16 +14,33 @@ import { Tune } from './views/tune/Tune.tsx'
 
 const Gallery = lazy(() => import('../ui/instrument/Gallery.tsx').then((m) => ({ default: m.Gallery })))
 
-function subscribeHash(fn: () => void): () => void {
-  window.addEventListener('hashchange', fn)
-  return () => window.removeEventListener('hashchange', fn)
+/**
+ * The hash as of the last navigation, and a count of navigations. Views may rewrite the
+ * address quietly (history.replaceState, no hashchange): that isn't a navigation, so it
+ * doesn't change the route, and following the same link again still counts as a new one.
+ */
+interface Nav {
+  hash: string
+  n: number
 }
 
-const getHash = () => window.location.hash
+let nav: Nav = { hash: typeof window === 'undefined' ? '' : window.location.hash, n: 0 }
 
-function useRoute(): Route {
-  const hash = useSyncExternalStore(subscribeHash, getHash, () => '')
-  return useMemo(() => parseRoute(hash), [hash])
+function subscribeNav(fn: () => void): () => void {
+  const on = () => {
+    nav = { hash: window.location.hash, n: nav.n + 1 }
+    fn()
+  }
+  window.addEventListener('hashchange', on)
+  return () => window.removeEventListener('hashchange', on)
+}
+
+const getNav = () => nav
+const NO_NAV: Nav = { hash: '', n: 0 }
+
+function useRoute(): [Route, number] {
+  const { hash, n } = useSyncExternalStore(subscribeNav, getNav, () => NO_NAV)
+  return [useMemo(() => parseRoute(hash), [hash]), n]
 }
 
 const NAV: { view: 'explore' | 'tune' | 'listen' | 'settings'; label: string }[] = [
@@ -34,7 +51,7 @@ const NAV: { view: 'explore' | 'tune' | 'listen' | 'settings'; label: string }[]
 ]
 
 export function App() {
-  const route = useRoute()
+  const [route, navCount] = useRoute()
   const settings = useSettings()
   const content = useContent()
   useTheme(settings.theme)
@@ -97,7 +114,7 @@ export function App() {
           <Explore content={content} settings={settings} route={route} onRoute={(r) => window.location.replace(formatRoute(r))} />
         )}
         {route.view === 'tune' && <Tune route={route} settings={settings} />}
-        {route.view === 'listen' && <Listen route={route} />}
+        {route.view === 'listen' && <Listen route={route} nav={navCount} />}
         {route.view === 'settings' && <Settings settings={settings} />}
       </main>
       {/* In the shell, not in a view, so the click keeps going across routes. */}

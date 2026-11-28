@@ -71,7 +71,13 @@ function fetchError(e: unknown, status?: number): string {
 
 const DECODE_ERROR = "Couldn't decode that audio. Try an MP3, WAV, OGG or M4A file."
 
-export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> }) {
+interface Props {
+  route: Extract<Route, { view: 'listen' }>
+  /** The app's navigation count: a link is applied once per navigation. */
+  nav: number
+}
+
+export function Listen({ route, nav }: Props) {
   const [looper, st] = useLooper()
   const [source, setSource] = useState<Source | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -87,7 +93,7 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
   /** Bumped per load, so a slow fetch can't land over a newer source. */
   const loadGen = useRef(0)
   /** The route query this view last applied, per looper: not applied again. */
-  const seen = useRef<SeenLink<Looper>>({ looper: null, query: null })
+  const seen = useRef<SeenLink<Looper>>({ looper: null, nav: null })
 
   const ids = { url: useId(), file: useId(), speed: useId(), semi: useId(), cents: useId(), name: useId(), link: useId() }
 
@@ -147,15 +153,14 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
     await loadBuffer(looper, data, { kind: 'file', name: file.name, size: file.size }, gen)
   }
 
-  // A link: apply its settings when the route delivers a new one, loading its source if it
-  // isn't the one playing. Only the route's own query counts as seen: the address sync below
-  // rewrites the hash quietly and must not make an old link look new (it would reload it over
-  // whatever was opened since).
+  // A link: apply its settings once per navigation, loading its source if it isn't the one
+  // playing. The address sync below rewrites the hash quietly (no navigation), so it can't
+  // re-arm an old link, and following the same link again still applies it.
   const sourceRef = useRef(source)
   sourceRef.current = source
   useEffect(() => {
     if (!looper) return
-    const next = linkUpdate(seen.current, looper, route.query)
+    const next = linkUpdate(seen.current, looper, nav, route.query)
     if (!next) return
     seen.current = next.seen
     const link = next.link
@@ -168,7 +173,7 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
     if (src?.kind === 'url' && src.url === link.src && looper.state().status === 'ready') {
       if (link.a !== undefined || link.b !== undefined) looper.setRegion(link.a ?? 0, link.b ?? Infinity)
     } else void loadUrl(looper, link.src, link)
-  }, [looper, route.query, loadUrl])
+  }, [looper, nav, route.query, loadUrl])
 
   // Keep the address a link to what's playing (URL sources), quietly: no hashchange, no history.
   useEffect(() => {

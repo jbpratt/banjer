@@ -167,25 +167,25 @@ describe('saved loops', () => {
 
 describe('link application', () => {
   const Q0 = `src=${encodeURIComponent(MP3)}&speed=0.7`
-  it('applies a delivered link once per looper', () => {
-    const first = linkUpdate({ looper: null, query: null }, 'L1', Q0)
+  const NONE = { looper: null, nav: null }
+
+  it('applies a link once per navigation per looper', () => {
+    const first = linkUpdate(NONE, 'L1', 1, Q0)
     expect(first?.link?.src).toBe(MP3)
-    expect(linkUpdate(first!.seen, 'L1', Q0)).toBeNull()
+    // Re-renders (the view's quiet rewrites, a file opened) are the same navigation.
+    expect(linkUpdate(first!.seen, 'L1', 1, Q0)).toBeNull()
     // A new looper (the view remounted) applies it afresh.
-    expect(linkUpdate(first!.seen, 'L2', Q0)?.link?.speed).toBe(0.7)
+    expect(linkUpdate(first!.seen, 'L2', 1, Q0)?.link?.speed).toBe(0.7)
   })
 
-  it("doesn't re-arm the original link after the view rewrites the address and loads something else", () => {
-    // Opened #/listen?Q0, then the speed changed (the hash is rewritten quietly; the route still
-    // says Q0), then a file was opened: the effect re-runs with the same route query.
-    const seen = linkUpdate({ looper: null, query: null }, 'L', Q0)!.seen
-    expect(linkUpdate(seen, 'L', Q0)).toBeNull()
+  it('applies the same link again when it is followed again', () => {
+    const seen = linkUpdate(NONE, 'L', 1, Q0)!.seen
+    expect(linkUpdate(seen, 'L', 2, Q0)?.link?.src).toBe(MP3)
   })
 
-  it('applies a new link, and remembers a route with no link', () => {
-    const seen = linkUpdate({ looper: null, query: null }, 'L', Q0)!.seen
-    const none = linkUpdate(seen, 'L', undefined)
-    expect(none).toEqual({ seen: { looper: 'L', query: null }, link: null })
-    expect(linkUpdate(none!.seen, 'L', Q0)?.link?.src).toBe(MP3)
+  it('remembers a navigation with no link', () => {
+    const none = linkUpdate(NONE, 'L', 3, undefined)
+    expect(none).toEqual({ seen: { looper: 'L', nav: 3 }, link: null })
+    expect(linkUpdate(none!.seen, 'L', 3, undefined)).toBeNull()
   })
 })

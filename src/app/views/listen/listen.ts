@@ -62,22 +62,27 @@ export function parseListenQuery(query: string | undefined): ListenLink | null {
   return out
 }
 
-/** The route query a view last applied, and for which looper. */
+/** The navigation a view last applied, and for which looper. */
 export interface SeenLink<L> {
   looper: L | null
-  query: string | null
+  /** The app's navigation count when it was applied (one per hashchange). */
+  nav: number | null
 }
 
 /**
- * Whether the route's query is a link to apply: only when it differs from the last one the
- * route delivered for this looper (a new looper applies it afresh). Returns what to remember
- * and the parsed link (null when the query isn't a usable link), or null to do nothing.
- * The view's own quiet address rewrites never go through here, so they can't re-arm an old link.
+ * Whether the route's query is a link to apply: once per navigation per looper (a new looper
+ * applies it afresh), so following the same link again re-applies it, while re-renders and the
+ * view's own quiet address rewrites (no hashchange) never do. Returns what to remember and the
+ * parsed link (null when the query isn't a usable link), or null to do nothing.
  */
-export function linkUpdate<L>(seen: SeenLink<L>, looper: L, query: string | undefined): { seen: SeenLink<L>; link: ListenLink | null } | null {
-  const q = query ?? null
-  if (seen.looper === looper && seen.query === q) return null
-  return { seen: { looper, query: q }, link: parseListenQuery(q ?? undefined) }
+export function linkUpdate<L>(
+  seen: SeenLink<L>,
+  looper: L,
+  nav: number,
+  query: string | undefined,
+): { seen: SeenLink<L>; link: ListenLink | null } | null {
+  if (seen.looper === looper && seen.nav === nav) return null
+  return { seen: { looper, nav }, link: parseListenQuery(query) }
 }
 
 const round = (v: number, places: number) => String(Number(v.toFixed(places)))
