@@ -54,6 +54,12 @@ export interface Tick {
   sub: number
 }
 
+/** A click as booked on the audio clock. */
+export interface ScheduledClick extends Tick {
+  /** AudioContext time the click starts, seconds: what the speakers get, before output latency. */
+  time: number
+}
+
 export interface Metronome {
   /** Start clicking (from beat 1) with this config; restarts if already running. Call from a gesture. */
   start(config: MetronomeConfig): void
@@ -70,4 +76,10 @@ export interface Metronome {
    * unsubscriber.
    */
   onTick(fn: (tick: Tick | null) => void): () => void
+  /**
+   * Called as each click is booked (up to ~120 ms ahead of `time`), with its exact start time
+   * on the AudioContext clock, and with null when booked clicks are cancelled (stop() or a
+   * restart). For listening: compare mic onset times against these. Returns an unsubscriber.
+   */
+  onSchedule(fn: (click: ScheduledClick | null) => void): () => void
 }

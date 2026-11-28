@@ -3,7 +3,7 @@
 // sounds; it only makes sure clicks are booked in time. The plan itself (planTicks) and the
 // click sound (renderClick) are pure, so tests run in Node.
 import { TONE } from './tone.ts'
-import { METRONOME_BPM, type Metronome, type MetronomeConfig, type Tick } from './types.ts'
+import { METRONOME_BPM, type Metronome, type MetronomeConfig, type ScheduledClick, type Tick } from './types.ts'
 
 /** How often the scheduler wakes, ms. */
 const WAKE_MS = 25
@@ -150,6 +150,7 @@ function stopAt(src: AudioScheduledSourceNode, time: number): void {
 /** The click track. `graph` is called lazily, on the first start(). */
 export function createMetronome(graph: () => MetronomeGraph): Metronome {
   const listeners = new Set<(tick: Tick | null) => void>()
+  const scheduled = new Set<(click: ScheduledClick | null) => void>()
   const tickTimers = new Set<ReturnType<typeof setTimeout>>()
   let buffers: { rate: number; byKind: Map<ClickKind, AudioBuffer> } | null = null
   let bus: Bus | null = null
@@ -157,10 +158,14 @@ export function createMetronome(graph: () => MetronomeGraph): Metronome {
   let timer: ReturnType<typeof setInterval> | null = null
 
   function emit(tick: Tick | null): void {
-    // One broken listener must not starve the others (or throw out of stop()).
-    for (const fn of listeners) {
+    notify(listeners, tick)
+  }
+
+  /** One broken listener must not starve the others (or throw out of stop()). */
+  function notify<T>(fns: Iterable<(value: T) => void>, value: T): void {
+    for (const fn of fns) {
       try {
-        fn(tick)
+        fn(value)
       } catch (e) {
         console.error(e)
       }
@@ -199,6 +204,7 @@ export function createMetronome(graph: () => MetronomeGraph): Metronome {
       b.sources.delete(src)
       src.disconnect()
     }
+    notify(scheduled, { time: t.time, beat: t.beat, sub: t.sub })
     // Visual only: the light lands about when the click reaches the speakers.
     const latency = ctx.outputLatency || ctx.baseLatency || 0
     const ms = Math.max(0, (t.time - ctx.currentTime + latency) * 1000)
@@ -224,6 +230,7 @@ export function createMetronome(graph: () => MetronomeGraph): Metronome {
   function halt(): void {
     if (timer !== null) clearInterval(timer)
     timer = null
+    if (plan) notify(scheduled, null)
     plan = null
     for (const id of tickTimers) clearTimeout(id)
     tickTimers.clear()
@@ -268,6 +275,13 @@ export function createMetronome(graph: () => MetronomeGraph): Metronome {
       listeners.add(fn)
       return () => {
         listeners.delete(fn)
+      }
+    },
+
+    onSchedule(fn) {
+      scheduled.add(fn)
+      return () => {
+        scheduled.delete(fn)
       }
     },
   }
