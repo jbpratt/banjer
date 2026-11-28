@@ -149,13 +149,14 @@ export function tunerReducer(state: TunerState, action: TunerAction): TunerState
 export function setupText(setup: Setup, fifthTarget: TunerTarget | undefined): string {
   const capo = setup.capo === 0 ? 'No capo' : `Capo ${setup.capo}`
   const raise = fifthRaise(setup)
+  const tune = setup.fifthTune ?? 0
   const name = fifthTarget ? prettyNote(fifthTarget.name.replace(/-?\d+$/, '')) : ''
   const fifth =
-    raise === 0
-      ? `5th string open (${name})`
-      : raise > 0
-        ? `5th string up ${raise} (spike at fret ${FIFTH_STRING_START + raise}, ${name})`
-        : `5th string down ${-raise} (${name})`
+    tune !== 0
+      ? `5th string tuned ${tune > 0 ? 'up' : 'down'} ${Math.abs(tune)} (${name})`
+      : raise === 0
+        ? `5th string open (${name})`
+        : `5th string up ${raise} (spike at fret ${FIFTH_STRING_START + raise}, ${name})`
   return `${capo} · ${fifth}`
 }
 

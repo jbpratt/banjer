@@ -99,6 +99,8 @@ describe('setupText', () => {
     expect(setupText(OPEN_G, tunerTargets(OPEN_G)[4])).toBe('No capo · 5th string open (G)')
     const capo2: Setup = { tuning: 'open-g', capo: 2, fifthRaise: 2 }
     expect(setupText(capo2, tunerTargets(capo2)[4])).toBe('Capo 2 · 5th string up 2 (spike at fret 7, A)')
+    const tunedDown: Setup = { tuning: 'open-g', capo: 3, fifthRaise: 0, fifthTune: -2 }
+    expect(setupText(tunedDown, tunerTargets(tunedDown)[4])).toMatch(/^Capo 3 · 5th string tuned down 2 \(F\)$/)
   })
 })
 
