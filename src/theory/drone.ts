@@ -15,7 +15,7 @@ import type { ModeChord, ModeId } from './modes.ts'
 export type DroneRole = 'chord' | 'color' | 'clash'
 
 export interface DroneInterval {
-  /** Sounding pitch of the open 5th string, capo and `fifthRaise` applied. */
+  /** Sounding pitch of the open 5th string: capo clamp, spike and retune applied. */
   midi: Midi
   /** Semitones above the chord root, 0–11. */
   semitones: number

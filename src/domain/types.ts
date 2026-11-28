@@ -52,8 +52,21 @@ export interface Setup {
   tuning: TuningId
   /** Capo fret for strings 1–4. 0 = no capo. */
   capo: number
-  /** Semitones the 5th string is raised by a spike or retune. Defaults to `capo`. */
+  /**
+   * The 5th string's spike, in semitones: its nut moves from neck fret 5 to `5 + fifthRaise`,
+   * raising the open pitch; fretted notes keep their neck-fret pitch. ≥ 0. Defaults to `capo`.
+   */
   fifthRaise?: number
+  /**
+   * Semitones the 5th string is retuned (+ up, − down). Shifts every 5th-string pitch, open
+   * and fretted; the nut stays put. Defaults to 0.
+   *
+   * The 5th string at neck fret n (n = its nut for open) sounds
+   * `tuning + fifthTune + (n − 5)`. Its nut is `5 + fifthRaise`, except that a capo at 6 or
+   * higher lies across the 5th string too, so the nut is at least the capo
+   * (`fifthNut` in src/theory/neck.ts). Fretted positions lie above the nut.
+   */
+  fifthTune?: number
 }
 
 // ── Shapes and scales ──────────────────────────────────────────────────────
