@@ -11,6 +11,7 @@ import {
   TAKES_PER_LOOP,
   balanceLevels,
   fromInt16,
+  loopTakeProblem,
   measuredLatencyMs,
   nextTakeNumber,
   takeFileName,
@@ -203,6 +204,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
     onRecording(true)
   }, [status.phase, onRecording])
 
+  const tooLong = mode === 'loop' ? loopTakeProblem(st.region, st.speed) : null
   const full = takes.filter((t) => t.loop === (mode === 'loop' ? loopKey : freeKey)).length >= TAKES_PER_LOOP
 
   const record = () => {
@@ -341,7 +343,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
             Stop recording
           </button>
         ) : (
-          <button type="button" className={styles.record} disabled={full} onClick={record}>
+          <button type="button" className={styles.record} disabled={full || tooLong !== null} onClick={record}>
             <span className={styles.recDot} aria-hidden="true" />
             Record
           </button>
@@ -355,6 +357,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
           ? 'The loop restarts from A and you play along; the take keeps whole passes.'
           : `One bar of clicks at ${settings.metronome.bpm} bpm, then play.`}{' '}
         {full && `${TAKES_PER_LOOP} takes is the most per loop: delete one to record another.`}
+        {tooLong}
       </p>
       {status.error && (
         <p className={styles.error} role="alert">

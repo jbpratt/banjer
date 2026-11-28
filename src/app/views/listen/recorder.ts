@@ -13,6 +13,7 @@ import {
   chunksEnd,
   createContextClock,
   dropBefore,
+  loopTakeProblem,
   median,
   outputLatencyFrom,
   passFrames,
@@ -87,6 +88,9 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
     maxFrames: number
   } | null = null
   let gen = 0
+
+  /** The take cap in frames, at the context's rate (the rate mic blocks arrive at). */
+  const maxFrames = () => Math.round(MAX_TAKE_S * engine.timing().sampleRate)
 
   const set = (patch: Partial<RecorderStatus>) => {
     status = { ...status, ...patch }
@@ -188,9 +192,11 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
 
     async recordLoop(looper, measuredMs) {
       if (run) return
+      const st = looper.state()
+      const problem = loopTakeProblem(st.region, st.speed)
+      if (problem) return set({ ...IDLE, error: problem })
       const myGen = ++gen
       void engine.unlock().catch(() => {})
-      const st = looper.state()
       looper.stop()
       run = {
         kind: 'loop',
@@ -202,7 +208,7 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
         cents: st.cents,
         measuredMs,
         latencies: [],
-        maxFrames: 0,
+        maxFrames: maxFrames(),
       }
       set({ ...IDLE, phase: 'starting' })
       const clock = await openMic(myGen)
@@ -221,7 +227,6 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
         if (myGen !== gen || !run) return
       }
       const r = run
-      r.maxFrames = Math.round(MAX_TAKE_S * rate)
       // The looper books the loop's top on the context clock the mic blocks are stamped on.
       const cue = looper.play()
       cleanups.push(() => looper.stop())
@@ -266,9 +271,16 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
         cents: 0,
         measuredMs,
         latencies: [],
-        maxFrames: 0,
+        maxFrames: maxFrames(),
       }
       set({ ...IDLE, phase: 'starting' })
+      // Count in only once the mic hears: a slow permission prompt mustn't eat the bar.
+      const clock = await openMic(myGen)
+      if (!clock || !run) return
+      if (!engine.metronome.isRunning()) {
+        finish(false)
+        return set({ error: 'The metronome stopped before the count-in.' })
+      }
       let downbeats = 0
       const offSchedule = engine.metronome.onSchedule((click) => {
         const r = run
@@ -294,9 +306,6 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
         else if (r.cue !== null && status.phase !== 'recording') set({ phase: 'recording', beat: null })
       })
       cleanups.push(offTick)
-      const clock = await openMic(myGen)
-      if (!clock || !run) return
-      run.maxFrames = Math.round(MAX_TAKE_S * rate)
     },
 
     stop: () => finish(true),

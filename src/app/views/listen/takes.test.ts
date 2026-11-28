@@ -10,11 +10,13 @@ import {
   createContextClock,
   dropBefore,
   fromInt16,
+  loopTakeProblem,
   measuredLatencyMs,
   nextTakeNumber,
   outputLatencyFrom,
   parseTakeMeta,
   passFrames,
+  passSeconds,
   takeFileName,
   takeId,
   takeLabel,
@@ -194,5 +196,14 @@ describe('matcher wording', () => {
     expect(s.sureness).toBe('likely')
     expect(s.setupText).toMatch(/^Open G, capo 2/)
     expect(summarize(analysis(34, 0.1)).sureness).toBe('maybe')
+  })
+})
+
+describe('loop take length', () => {
+  it('measures a pass in playing time and blocks one longer than a take', () => {
+    expect(passSeconds({ start: 0, end: 60 }, 0.5)).toBe(120)
+    expect(loopTakeProblem({ start: 0, end: 60 }, 1)).toBeNull()
+    expect(loopTakeProblem({ start: 0, end: 45 }, 0.5)).toBeNull()
+    expect(loopTakeProblem({ start: 0, end: 60 }, 0.5)).toMatch(/120 s/)
   })
 })

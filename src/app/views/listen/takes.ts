@@ -106,6 +106,22 @@ export function passFrames(region: LoopRegion, speed: number, sampleRate: number
   return Math.max(1, Math.round((b - a) / speed))
 }
 
+/** Seconds one pass of the loop plays for at `speed`: what a take of it lasts. */
+export function passSeconds(region: LoopRegion, speed: number): number {
+  return (region.end - region.start) / speed
+}
+
+/**
+ * Why a loop can't be recorded over, or null. Takes are capped at MAX_TAKE_S of playing time
+ * (the take player loops at most that much), and a take keeps whole passes, so one pass must
+ * fit: a 60 s loop at 50% plays for 120 s.
+ */
+export function loopTakeProblem(region: LoopRegion, speed: number): string | null {
+  const s = passSeconds(region, speed)
+  if (s <= MAX_TAKE_S + 1e-6) return null
+  return `At this speed one pass plays for ${Math.round(s)} s; takes are up to ${MAX_TAKE_S} s. Shorten the loop or speed it up to record.`
+}
+
 /** Whole passes to keep: the nearest to what was played, at least 1, within the cap. */
 export function wholePasses(recordedFrames: number, pass: number, maxFrames: number): number {
   const most = Math.max(1, Math.floor(maxFrames / pass))
