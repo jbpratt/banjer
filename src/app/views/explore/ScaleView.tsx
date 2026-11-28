@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Position, ScaleId, Setup, TuningId } from '../../../domain/types.ts'
+import type { Position, Setup } from '../../../domain/types.ts'
 import { CHORD_QUALITIES, FRET_COUNT, SCALES, pitchClass, prettyNote, soundingMidi, spellInChord, spellInScale, spelledName } from '../../../theory/index.ts'
 import type { SpelledNote } from '../../../theory/index.ts'
 import { ChoiceChips } from '../../../ui/controls/Chips.tsx'
@@ -9,6 +9,7 @@ import { Segmented } from '../../../ui/controls/Segmented.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
 import { Fretboard, PitchRing } from '../../../ui/instrument/index.ts'
 import { getEngine } from '../../audio.ts'
+import { rememberScales, scalesState } from '../../exploreMemory.ts'
 import { chordToneMarkers, scaleMarkers } from '../../markers.ts'
 import styles from '../Views.module.css'
 import exploreStyles from './Explore.module.css'
@@ -16,10 +17,11 @@ import { QUALITY_NAMES, chordRing, chordTitle, qualityGroups, scaleRing } from '
 import type { LabLabels } from './lab.ts'
 
 interface Props {
-  tuning: TuningId
+  /** Explore's instrument setup (tuning, capo, 5th string), from settings. */
+  setup: Setup
   labels: LabLabels
   leftHanded: boolean
-  /** Explore's shared board setup (tuning, labels), first in the toolbar's setup row. */
+  /** Explore's shared board setup (tuning, capo, labels), first in the toolbar's setup row. */
   controls: ReactNode
 }
 
@@ -56,18 +58,16 @@ const QUALITY_CHIPS = qualityGroups(Object.keys(CHORD_QUALITIES)).map((g) => ({
 }))
 
 /** Any scale or chord's tones across a fret range, with capo. */
-export function ScaleView({ tuning, labels, leftHanded, controls }: Props) {
-  const [capo, setCapo] = useState(0)
-  const [what, setWhat] = useState<'scale' | 'chord'>('scale')
-  const [root, setRoot] = useState<SpelledNote>('G')
-  const [scale, setScale] = useState<ScaleId>('major-pentatonic')
-  const [quality, setQuality] = useState('')
-  const [lo, setLo] = useState(0)
-  const [hi, setHi] = useState(12)
+export function ScaleView({ setup, labels, leftHanded, controls }: Props) {
+  // Kept across leaving Scales and reloads (Scales has no route of its own).
+  const [state, setState] = useState(scalesState)
+  const { what, root, scale, quality } = state
+  const [lo, hi] = state.frets
+  const set = (patch: Partial<typeof state>) => setState((s) => ({ ...s, ...patch }))
   const [heard, setHeard] = useState('')
+  useEffect(() => rememberScales(state), [state])
 
   const chord = root + quality
-  const setup: Setup = useMemo(() => ({ tuning, capo }), [tuning, capo])
   const frets: [number, number] = [Math.min(lo, hi), Math.max(lo, hi)]
   const kind = labels === 'note' ? 'note' : 'interval'
   const markers = useMemo(
@@ -96,24 +96,20 @@ export function ScaleView({ tuning, labels, leftHanded, controls }: Props) {
   return (
     <>
       <Toolbar
-        subject={<RootPicker legend="Root" value={root} onChange={setRoot} />}
+        subject={<RootPicker legend="Root" value={root} onChange={(r: SpelledNote) => set({ root: r })} />}
         detail={
           <>
-            <Segmented legend="Show" options={SHOW_OPTIONS} value={what} onChange={setWhat} />
+            <Segmented legend="Show" options={SHOW_OPTIONS} value={what} onChange={(w) => set({ what: w })} />
             {what === 'scale' ? (
-              <ChoiceChips legend="Scale" layout="wide" groups={SCALE_CHIPS} value={scale} onChange={setScale} />
+              <ChoiceChips legend="Scale" layout="wide" groups={SCALE_CHIPS} value={scale} onChange={(v) => set({ scale: v })} />
             ) : (
-              <ChoiceChips legend="Quality" groups={QUALITY_CHIPS} value={quality} onChange={setQuality} />
+              <ChoiceChips legend="Quality" groups={QUALITY_CHIPS} value={quality} onChange={(q) => set({ quality: q })} />
             )}
           </>
         }
         setup={
           <>
             {controls}
-            <label className={styles.field}>
-              Capo
-              <input type="number" min={0} max={9} value={capo} onChange={(e) => setCapo(clampInt(e.target.value, 0, 9))} />
-            </label>
             <fieldset className={exploreStyles.range}>
               <legend>Frets</legend>
               <input
@@ -122,7 +118,7 @@ export function ScaleView({ tuning, labels, leftHanded, controls }: Props) {
                 min={0}
                 max={FRET_COUNT}
                 value={lo}
-                onChange={(e) => setLo(clampInt(e.target.value, 0, FRET_COUNT))}
+                onChange={(e) => set({ frets: [clampInt(e.target.value, 0, FRET_COUNT), hi] })}
               />
               <span aria-hidden="true">–</span>
               <input
@@ -131,7 +127,7 @@ export function ScaleView({ tuning, labels, leftHanded, controls }: Props) {
                 min={0}
                 max={FRET_COUNT}
                 value={hi}
-                onChange={(e) => setHi(clampInt(e.target.value, 0, FRET_COUNT))}
+                onChange={(e) => set({ frets: [lo, clampInt(e.target.value, 0, FRET_COUNT)] })}
               />
             </fieldset>
           </>

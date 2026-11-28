@@ -1,13 +1,37 @@
 /** Hash routes. No router: the hash is the whole navigation state. */
+import type { TuningId } from '../domain/types.ts'
+import { TUNINGS } from '../theory/index.ts'
+import { parseCapo } from './settings.ts'
 
 export type ExploreMode = 'chords' | 'keys' | 'scales'
 const EXPLORE_MODES: readonly ExploreMode[] = ['chords', 'keys', 'scales']
 
 export type Route =
   /** `subject`: a chord symbol in chords mode ('D7'), a key in keys mode ('G'). */
-  | { view: 'explore'; mode?: ExploreMode; subject?: string }
+  | { view: 'explore'; mode?: ExploreMode; subject?: string; setup?: RouteSetup }
   | { view: 'settings' }
   | { view: 'gallery' }
+
+/**
+ * Board setup a link asks for (`#/explore/chords/A?t=open-g&capo=2`). Explore adopts it into
+ * settings as if chosen, then drops the query. `formatRoute` never writes it.
+ */
+export interface RouteSetup {
+  tuning?: TuningId
+  capo?: number
+}
+
+function parseQuery(query: string | undefined): RouteSetup | undefined {
+  if (!query) return undefined
+  const q = new URLSearchParams(query)
+  const out: RouteSetup = {}
+  const t = q.get('t')
+  if (t !== null && Object.hasOwn(TUNINGS, t)) out.tuning = t as TuningId
+  const c = q.get('capo')
+  const capo = c !== null && /^\d+$/.test(c) ? parseCapo(c) : null
+  if (capo !== null) out.capo = capo
+  return out.tuning !== undefined || out.capo !== undefined ? out : undefined
+}
 
 function seg(s: string | undefined): string | undefined {
   if (s === undefined || s === '') return undefined
@@ -19,7 +43,8 @@ function seg(s: string | undefined): string | undefined {
 }
 
 export function parseRoute(hash: string): Route {
-  const [head, a, b] = hash.replace(/^#\/?/, '').split('/')
+  const [path, query] = hash.replace(/^#\/?/, '').split('?', 2)
+  const [head, a, b] = path!.split('/')
   switch (head) {
     case 'settings':
       return { view: 'settings' }
@@ -28,7 +53,8 @@ export function parseRoute(hash: string): Route {
     case 'explore': {
       const mode = EXPLORE_MODES.find((m) => m === a)
       const subject = mode ? seg(b) : undefined
-      return { view: 'explore', ...(mode ? { mode } : {}), ...(subject ? { subject } : {}) }
+      const setup = parseQuery(query)
+      return { view: 'explore', ...(mode ? { mode } : {}), ...(subject ? { subject } : {}), ...(setup ? { setup } : {}) }
     }
     default:
       return { view: 'explore' }

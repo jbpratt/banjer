@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Setup, TuningId } from '../../../domain/types.ts'
+import type { Position, Setup } from '../../../domain/types.ts'
 import {
+  FIFTH_STRING_START,
   FRET_COUNT,
   LAB_QUALITIES,
   QUALITY_RULES,
   TUNINGS,
   droneDegree,
-  isVoicingOf,
+  fifthRaise,
+  keysContaining,
   openMidi,
   pitchClass,
   prettyNote,
@@ -16,14 +18,15 @@ import {
   soundingMidi,
   spell,
 } from '../../../theory/index.ts'
-import type { SpelledNote } from '../../../theory/index.ts'
+import type { SpelledNote, TriadForm } from '../../../theory/index.ts'
 import { ChoiceChips } from '../../../ui/controls/Chips.tsx'
 import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
 import { ChordDiagram, Fretboard, chordWindow } from '../../../ui/instrument/index.ts'
-import { getEngine } from '../../audio.ts'
+import { getEngine, playSteps } from '../../audio.ts'
 import type { Content } from '../../content.ts'
 import { formatRoute } from '../../routes.ts'
+import type { StrumStyle } from '../../settings.ts'
 import viewStyles from '../Views.module.css'
 import styles from './Explore.module.css'
 import {
@@ -33,52 +36,74 @@ import {
   cardName,
   cardPosition,
   cardsTopFret,
+  capoText,
   chordTitle,
   degreeText,
   formulaText,
   fretSpan,
+  isShapeOf,
+  keepCard,
   labCards,
   labMarkers,
   labRoot,
+  labTapText,
   lowestFretted,
   moveText,
+  nextChordDelay,
   qualityGroups,
+  shapeStrum,
   spellingText,
   strumMidis,
+  strumPlan,
   voicingShape,
+  voicingStrum,
 } from './lab.ts'
 import type { LabLabels } from './lab.ts'
 
 interface Props {
   content: Content
-  tuning: TuningId
+  /** Explore's instrument setup. The chord is what sounds; frets are relative to the capo. */
+  setup: Setup
+  strum: StrumStyle
   root: SpelledNote
   quality: string
   labels: LabLabels
   leftHanded: boolean
-  /** Explore's shared board setup (tuning, labels), the toolbar's setup row. */
+  /** Explore's shared board setup (tuning, capo, labels, strum), the toolbar's setup row. */
   controls: ReactNode
   onChord: (root: SpelledNote, quality: string) => void
 }
 
 /** The board shows at least the nut to fret 15, more when a shape reaches past it. */
 const BOARD_TOP = 15
-const COMPARE_GAP_MS = 900
 const QUALITY_CHIPS = qualityGroups(LAB_QUALITIES).map((g) => ({
   label: g.label,
   options: g.qualities.map((q) => ({ value: q, label: QUALITY_NAMES[q] ?? q })),
 }))
 
-export function ChordLab({ content, tuning, root, quality, labels, leftHanded, controls, onChord }: Props) {
-  const setup: Setup = useMemo(() => ({ tuning, capo: 0 }), [tuning])
+interface Picked {
+  /** The chord and setup the pick was made for. */
+  key: string
+  index: number
+  /** The picked card's major form, so the next chord can keep the hand there. */
+  form: TriadForm | null
+}
+
+export function ChordLab({ content, setup, strum: strumStyle, root, quality, labels, leftHanded, controls, onChord }: Props) {
+  const tuning = setup.tuning
   const cards = useMemo(() => labCards(setup, root, quality), [setup, root, quality])
-  const firstReachable = Math.max(0, cards.findIndex((c) => c.voicing))
-  // A new chord or tuning starts on its first playable shape. Derived during render, so the
-  // old selection never paints against the new cards.
-  const chordKey = `${tuning}|${root}|${quality}`
-  const [picked, setPicked] = useState({ key: chordKey, index: firstReachable })
-  const selected = picked.key === chordKey ? picked.index : firstReachable
-  const select = (index: number) => setPicked({ key: chordKey, index })
+  // A new chord or setup keeps the hand where it was (`keepCard`). Moved during render, so
+  // the old selection never paints against the new cards.
+  const chordKey = `${tuning}|${setup.capo}|${fifthRaise(setup)}|${root}|${quality}`
+  const pick = (index: number): Picked => ({ key: chordKey, index, form: cards[index]?.form ?? null })
+  const [picked, setPicked] = useState<Picked>(() => pick(keepCard(null, cards)))
+  let selected = picked.index
+  if (picked.key !== chordKey) {
+    selected = keepCard(picked.form, cards)
+    setPicked(pick(selected))
+  }
+  const select = (index: number) => setPicked(pick(index))
+  const [heard, setHeard] = useState('')
 
   const sel = cards[selected]
   const top = Math.min(FRET_COUNT, Math.max(BOARD_TOP, cardsTopFret(setup, cards)))
@@ -98,16 +123,10 @@ export function ChordLab({ content, tuning, root, quality, labels, leftHanded, c
   const engine = getEngine()
   const same = useMemo(() => sameNotesAs(root, quality), [root, quality])
 
-  // Same symbol, or any library shape that spells this chord (ignoring the drone, which may clash).
-  const library = useMemo(
-    () =>
-      content.SHAPES.filter(
-        (s) =>
-          s.tuning === tuning &&
-          (s.symbol === symbol || isVoicingOf(shapeMidis(setup, { ...s, frets: [s.frets[0], s.frets[1], s.frets[2], s.frets[3], null] }), symbol)),
-      ),
-    [content, tuning, setup, symbol],
-  )
+  // Shapes named for this chord (under the capo), or any that spell it (ignoring the drone).
+  const library = useMemo(() => content.SHAPES.filter((s) => isShapeOf(setup, s, root, quality)), [content, setup, root, quality])
+  const relations = useMemo(() => keysContaining(root, quality), [root, quality])
+  const capoName = capoText(root, quality, setup.capo)
 
   const shapes = useMemo(
     () => cards.map((c) => (c.voicing ? voicingShape(setup, symbol, c.voicing.frets, droneFits) : null)),
@@ -129,19 +148,26 @@ export function ChordLab({ content, tuning, root, quality, labels, leftHanded, c
 
   function strum(i: number) {
     const v = cards[i]?.voicing
-    if (v) engine.audition(strumMidis(setup, v.frets, droneFits), { strumMs: 30 })
+    if (v) playSteps(strumPlan(voicingStrum(setup, v.frets, droneFits), strumStyle))
   }
 
   function compare(i: number) {
     const c = cards[i]
     if (!c?.voicing) return
-    const majorDroneFits = droneDegree(setup, root, '') !== null
-    engine.audition(strumMidis(setup, c.form.frets, majorDroneFits), { strumMs: 30 })
-    engine.audition(strumMidis(setup, c.voicing.frets, droneFits), { strumMs: 30, delayMs: COMPARE_GAP_MS })
+    const major = voicingStrum(setup, c.form.frets, droneDegree(setup, root, '') !== null)
+    playSteps(strumPlan(major, strumStyle))
+    playSteps(strumPlan(voicingStrum(setup, c.voicing.frets, droneFits), strumStyle, nextChordDelay(major, strumStyle)))
+  }
+
+  function tap(pos: Position) {
+    engine.audition([soundingMidi(setup, pos)])
+    setHeard(labTapText(setup, pos, root, quality))
   }
 
   // Named as the open string, not as a chord tone: D♭dim7's drone is G, not A𝄫.
   const droneNote = prettyNote(spell(pitchClass(openMidi(setup, 5))))
+  const raise = fifthRaise(setup)
+  const droneWhere = raise > 0 ? `, spiked at fret ${FIFTH_STRING_START + raise}` : setup.capo > 0 ? ', open' : ''
 
   return (
     <>
@@ -170,6 +196,11 @@ export function ChordLab({ content, tuning, root, quality, labels, leftHanded, c
           {title} <span className={styles.formula}>{formulaText(quality)}</span>
         </h2>
         <p className={styles.spelling}>{spellingText(root, quality)}</p>
+        {capoName && (
+          <p className={viewStyles.meta}>
+            {title} · {capoName}. Frets count from the capo, as in tab.
+          </p>
+        )}
         <p>{QUALITY_RULES[quality]}</p>
         {same.length > 0 && (
           <p className={viewStyles.meta}>
@@ -182,8 +213,21 @@ export function ChordLab({ content, tuning, root, quality, labels, leftHanded, c
             ))}
           </p>
         )}
+        {relations.length > 0 && (
+          <p className={viewStyles.meta}>
+            {title} is{' '}
+            {relations.map((k, i) => (
+              <span key={k.key}>
+                {i > 0 && (i === relations.length - 1 ? ' and ' : ', ')}
+                {k.numeral} in <a href={formatRoute({ view: 'explore', mode: 'keys', subject: k.key })}>{prettyNote(k.key)}</a>
+              </span>
+            ))}
+            .
+          </p>
+        )}
         <p className={viewStyles.meta}>
-          5th string ({droneNote}):{' '}
+          5th string ({droneNote}
+          {droneWhere}):{' '}
           {droneFits ? `fits as the ${degreeText(drone!)}; let it ring.` : 'not in this chord; skip it or fret it.'}
         </p>
       </div>
@@ -195,10 +239,13 @@ export function ChordLab({ content, tuning, root, quality, labels, leftHanded, c
           frets={boardFrets}
           leftHanded={leftHanded}
           {...(focus ? { focus } : {})}
-          onSelect={(pos) => engine.audition([soundingMidi(setup, pos)])}
+          onSelect={tap}
           label={`${title} shapes up the neck${sel?.voicing ? `; selected shape at ${cardPosition(sel)}` : ''}`}
         />
       </div>
+      <p className={viewStyles.meta} role="status" aria-live="polite">
+        {heard || 'Click a note to hear it.'}
+      </p>
       <p className={viewStyles.meta}>
         Bold: the selected shape. Faint: the same chord elsewhere on the neck. Dashed: where a moved note sat in the major
         shape.
@@ -283,8 +330,8 @@ export function ChordLab({ content, tuning, root, quality, labels, leftHanded, c
               <button
                 type="button"
                 className={viewStyles.shapeButton}
-                aria-label={`Strum ${prettyNote(s.symbol)}`}
-                onClick={() => engine.audition(shapeMidis(setup, s).reverse(), { strumMs: 25 })}
+                aria-label={`Strum ${prettyNote(s.symbol)}${setup.capo > 0 ? ` shape (sounds ${title})` : ''}, strings 1 to 5: ${s.frets.map((f) => f ?? 'x').join(' ')}`}
+                onClick={() => playSteps(strumPlan(shapeStrum(setup, s), strumStyle))}
               >
                 <ChordDiagram shape={s} size="lg" />
               </button>

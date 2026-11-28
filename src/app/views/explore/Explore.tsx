@@ -1,18 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { TuningId } from '../../../domain/types.ts'
-import { TUNINGS, parseChord } from '../../../theory/index.ts'
+import { FIFTH_STRING_START, TUNINGS, keysContaining } from '../../../theory/index.ts'
 import { Segmented } from '../../../ui/controls/Segmented.tsx'
 import type { Content } from '../../content.ts'
+import { exploreHash, rememberExplore } from '../../exploreMemory.ts'
 import { formatRoute } from '../../routes.ts'
 import type { ExploreMode, Route } from '../../routes.ts'
-import type { Settings } from '../../settings.ts'
+import { CAPO_MAX, exploreSetup } from '../../settings.ts'
+import type { FifthMode, Settings, StrumStyle } from '../../settings.ts'
 import { updateSettings } from '../../settingsStore.ts'
 import viewStyles from '../Views.module.css'
 import { ChordLab } from './ChordLab.tsx'
 import styles from './Explore.module.css'
 import { KeyView } from './KeyView.tsx'
 import { exploreTitle, resolveChord, resolveKey } from './lab.ts'
-import type { LabLabels } from './lab.ts'
 import { ScaleView } from './ScaleView.tsx'
 
 const TABS: { mode: ExploreMode; label: string }[] = [
@@ -25,6 +26,13 @@ const LABEL_OPTIONS = [
   { value: 'degree', label: 'Degrees' },
   { value: 'note', label: 'Notes' },
 ] as const
+
+const STRUM_OPTIONS: { value: StrumStyle; label: string }[] = [
+  { value: 'down', label: 'Down' },
+  { value: 'up', label: 'Up' },
+  { value: 'arpeggio', label: 'Arpeggio' },
+  { value: 'brush', label: 'Brush and thumb' },
+]
 
 interface Props {
   content: Content
@@ -45,32 +53,41 @@ interface Notice {
 
 export function Explore({ content, settings, route, onRoute }: Props) {
   const mode = route.mode ?? 'chords'
-  const tuning = settings.tuning
-  const [labels, setLabels] = useState<LabLabels>(settings.labels === 'note' ? 'note' : 'degree')
+  const { tuning, capo, fifth, labels, strum } = settings
+  const setup = useMemo(() => exploreSetup({ tuning, capo, fifth }), [tuning, capo, fifth])
   const [notice, setNotice] = useState<Notice | null>(null)
-  const [lastChord, setLastChord] = useState<string | null>(null)
 
   // Chord and key live in the URL so Claude can link straight to "#/explore/chords/D7".
   const chord = resolveChord(mode === 'chords' ? route.subject : undefined)
   const key = resolveKey(mode === 'keys' ? route.subject : undefined)
   const { root, quality } = chord.value
   const symbol = root + quality
-  // Remembered so the Chord lab tab returns to it from Keys or Scales.
-  if (mode === 'chords' && !chord.unknown && lastChord !== symbol) setLastChord(symbol)
+  const routeSetup = route.setup
 
-  // Unknown or loosely written subjects ('G13', 'g7') are rewritten to what's shown.
+  // Unknown or loosely written subjects ('G13', 'g7') are rewritten to what's shown, and a
+  // link's ?t=…&capo=… is adopted as if chosen, then dropped from the URL.
   useEffect(() => {
-    if (mode === 'scales') return
-    const r = mode === 'chords' ? resolveChord(route.subject) : resolveKey(route.subject)
-    if (!r.replace) return
-    if (r.unknown) {
+    if (routeSetup) {
+      updateSettings({
+        ...(routeSetup.tuning ? { tuning: routeSetup.tuning } : {}),
+        ...(routeSetup.capo !== undefined ? { capo: routeSetup.capo } : {}),
+      })
+    }
+    const r = mode === 'chords' ? resolveChord(route.subject) : mode === 'keys' ? resolveKey(route.subject) : null
+    if (r?.replace && r.unknown) {
       const what = mode === 'chords' ? 'chord' : 'key'
       setNotice({ text: `Unknown ${what} “${r.unknown}” — showing ${mode === 'chords' ? 'G' : 'G major'}.`, mode, subject: r.replace, seen: false })
     }
-    onRoute({ view: 'explore', mode, subject: r.replace })
+    if (r?.replace || routeSetup) {
+      const subject = r?.replace ?? route.subject
+      onRoute({ view: 'explore', ...(route.mode ? { mode: route.mode } : {}), ...(subject ? { subject } : {}) })
+      return
+    }
+    // Settled on what's shown: the header and tab links come back here.
+    rememberExplore(mode, route.subject)
     // onRoute is a fresh closure each render; the route is what matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, route.subject])
+  }, [mode, route.mode, route.subject, routeSetup])
 
   useEffect(() => {
     document.title = exploreTitle(mode, symbol, key.value)
@@ -82,14 +99,19 @@ export function Explore({ content, settings, route, onRoute }: Props) {
   if (notice && atNotice && !notice.seen) setNotice({ ...notice, seen: true })
   else if (notice?.seen && !atNotice) setNotice(null)
   const showNotice = atNotice
-  const lastRoot = lastChord ? parseChord(lastChord)?.root : undefined
-  const tabSubject = (m: ExploreMode): string | undefined => {
-    if (m === 'chords') return mode === 'chords' ? symbol : (lastChord ?? (mode === 'keys' ? key.value : undefined))
-    if (m === 'keys') return mode === 'keys' ? key.value : mode === 'chords' ? root : lastRoot
-    return undefined
+
+  // Each tab returns to where you last were in it. From the chord lab, Keys opens the key
+  // the chord belongs to most (D7 → G), not the chord's root.
+  const tabHref = (m: ExploreMode): string => {
+    const at = (subject?: string) => formatRoute({ view: 'explore', mode: m, ...(subject ? { subject } : {}) })
+    if (m === mode) return at(m === 'chords' ? symbol : m === 'keys' ? key.value : undefined)
+    if (m === 'keys' && mode === 'chords') return at(keysContaining(root, quality)[0]?.key ?? root)
+    const remembered = exploreHash(m)
+    if (remembered) return remembered
+    return at(m === 'chords' && mode === 'keys' ? key.value : undefined)
   }
 
-  const shared = (
+  const shared = (strums: boolean) => (
     <>
       <label className={viewStyles.field}>
         Tuning
@@ -101,7 +123,38 @@ export function Explore({ content, settings, route, onRoute }: Props) {
           ))}
         </select>
       </label>
-      <Segmented legend="Labels" options={LABEL_OPTIONS} value={labels} onChange={setLabels} />
+      <label className={viewStyles.field}>
+        Capo
+        <input
+          type="number"
+          min={0}
+          max={CAPO_MAX}
+          value={capo}
+          onChange={(e) => updateSettings({ capo: clampInt(e.target.value, 0, CAPO_MAX) })}
+        />
+      </label>
+      {capo > 0 && (
+        <label className={viewStyles.field}>
+          5th string
+          <select value={fifth} onChange={(e) => updateSettings({ fifth: e.target.value as FifthMode })}>
+            <option value="capo">Spiked at fret {FIFTH_STRING_START + capo}</option>
+            <option value="open">Open</option>
+          </select>
+        </label>
+      )}
+      <Segmented legend="Labels" options={LABEL_OPTIONS} value={labels} onChange={(l) => updateSettings({ labels: l })} />
+      {strums && (
+        <label className={viewStyles.field}>
+          Strum
+          <select value={strum} onChange={(e) => updateSettings({ strum: e.target.value as StrumStyle })}>
+            {STRUM_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </>
   )
 
@@ -110,19 +163,11 @@ export function Explore({ content, settings, route, onRoute }: Props) {
       <header className={styles.head}>
         <h1 id="explore-title">Explore</h1>
         <nav aria-label="Explore views" className={styles.tabs}>
-          {TABS.map((t) => {
-            const subject = tabSubject(t.mode)
-            return (
-              <a
-                key={t.mode}
-                className={styles.tab}
-                href={formatRoute({ view: 'explore', mode: t.mode, ...(subject ? { subject } : {}) })}
-                aria-current={mode === t.mode ? 'page' : undefined}
-              >
-                {t.label}
-              </a>
-            )
-          })}
+          {TABS.map((t) => (
+            <a key={t.mode} className={styles.tab} href={tabHref(t.mode)} aria-current={mode === t.mode ? 'page' : undefined}>
+              {t.label}
+            </a>
+          ))}
         </nav>
       </header>
 
@@ -131,26 +176,34 @@ export function Explore({ content, settings, route, onRoute }: Props) {
       {mode === 'chords' && (
         <ChordLab
           content={content}
-          tuning={tuning}
+          setup={setup}
+          strum={strum}
           root={root}
           quality={quality}
           labels={labels}
           leftHanded={settings.leftHanded}
-          controls={shared}
+          controls={shared(true)}
           onChord={(r, q) => onRoute({ view: 'explore', mode: 'chords', subject: r + q })}
         />
       )}
       {mode === 'keys' && (
         <KeyView
-          tuning={tuning}
+          content={content}
+          setup={setup}
+          strum={strum}
           keyName={key.value}
           labels={labels}
           leftHanded={settings.leftHanded}
-          controls={shared}
+          controls={shared(true)}
           onKey={(k) => onRoute({ view: 'explore', mode: 'keys', subject: k })}
         />
       )}
-      {mode === 'scales' && <ScaleView tuning={tuning} labels={labels} leftHanded={settings.leftHanded} controls={shared} />}
+      {mode === 'scales' && <ScaleView setup={setup} labels={labels} leftHanded={settings.leftHanded} controls={shared(false)} />}
     </section>
   )
+}
+
+function clampInt(v: string, lo: number, hi: number): number {
+  const n = Math.round(Number(v))
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo
 }

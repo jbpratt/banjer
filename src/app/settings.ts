@@ -1,10 +1,20 @@
-import type { TuningId } from '../domain/types.ts'
+import type { Setup, TuningId } from '../domain/types.ts'
 import { TUNINGS } from '../theory/index.ts'
 import { clampBpm } from './tempo.ts'
 
 export type Theme = 'auto' | 'light' | 'dark'
-/** `auto` uses the spec's per-kind defaults: intervals for shapes and scales. */
-export type LabelMode = 'auto' | 'note' | 'interval' | 'finger' | 'none'
+/** What Explore's fretboard markers show: chord or scale degrees, or note names. */
+export type LabelMode = 'degree' | 'note'
+/** The 5th string under a capo: spiked or retuned up with it (`fifthRaise = capo`), or left open. */
+export type FifthMode = 'capo' | 'open'
+/**
+ * How a chord sounds when tapped. `down`/`up`: one quick stroke across the strings (5 → 1 or
+ * 1 → 5). `arpeggio`: one string at a time, 5 → 1. `brush`: the clawhammer brush, strings
+ * 4 → 1 then the 5th-string thumb after a short gap.
+ */
+export type StrumStyle = 'down' | 'up' | 'arpeggio' | 'brush'
+
+export const CAPO_MAX = 9
 
 /** The metronome's last-used setup. Whether it is running is not saved. */
 export interface MetronomeSettings {
@@ -26,21 +36,29 @@ export interface Settings {
   volume: number
   /** Explore's tuning, kept so it survives leaving Explore and reloads. */
   tuning: TuningId
+  /** Explore's capo fret for strings 1–4, 0–9. Subjects stay the sounding chord or key. */
+  capo: number
+  fifth: FifthMode
+  strum: StrumStyle
   metronome: MetronomeSettings
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'auto',
   leftHanded: false,
-  labels: 'auto',
+  labels: 'degree',
   volume: 0.8,
   tuning: 'open-g',
+  capo: 0,
+  fifth: 'capo',
+  strum: 'down',
   // Old-time tunes are mostly in 2.
   metronome: { bpm: 96, beatsPerBar: 2, subdivision: 1, accent: true, open: false },
 }
 
 const THEMES: readonly Theme[] = ['auto', 'light', 'dark']
-const LABELS: readonly LabelMode[] = ['auto', 'note', 'interval', 'finger', 'none']
+const FIFTHS: readonly FifthMode[] = ['capo', 'open']
+const STRUMS: readonly StrumStyle[] = ['down', 'up', 'arpeggio', 'brush']
 const TUNING_IDS = Object.keys(TUNINGS) as TuningId[]
 
 function pick<T>(v: unknown, allowed: readonly T[], fallback: T): T {
@@ -48,6 +66,17 @@ function pick<T>(v: unknown, allowed: readonly T[], fallback: T): T {
 }
 
 const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback)
+
+/** A capo fret 0–9, or null if `v` isn't a whole number in range. */
+export function parseCapo(v: unknown): number | null {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= CAPO_MAX ? n : null
+}
+
+/** Explore's instrument setup from settings. */
+export function exploreSetup(s: Pick<Settings, 'tuning' | 'capo' | 'fifth'>): Setup {
+  return { tuning: s.tuning, capo: s.capo, fifthRaise: s.fifth === 'capo' ? s.capo : 0 }
+}
 
 function parseMetronome(raw: unknown): MetronomeSettings {
   const d = DEFAULT_SETTINGS.metronome
@@ -77,9 +106,13 @@ export function parseSettings(raw: string | null): Settings {
   return {
     theme: pick(v.theme, THEMES, d.theme),
     leftHanded: typeof v.leftHanded === 'boolean' ? v.leftHanded : d.leftHanded,
-    labels: pick(v.labels, LABELS, d.labels),
+    // Before 2026-11 labels were auto | note | interval | finger | none; only `note` survives.
+    labels: v.labels === 'note' ? 'note' : 'degree',
     volume,
     tuning: pick(v.tuning, TUNING_IDS, d.tuning),
+    capo: parseCapo(v.capo) ?? d.capo,
+    fifth: pick(v.fifth, FIFTHS, d.fifth),
+    strum: pick(v.strum, STRUMS, d.strum),
     metronome: parseMetronome(v.metronome),
   }
 }

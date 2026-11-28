@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useSyncExternalStore } from 'react'
-import { getEngine, installUnlock, useMetronomeRunning } from './audio.ts'
+import { getEngine, installEscapeStop, installUnlock, useMetronomeRunning } from './audio.ts'
+import { exploreHash } from './exploreMemory.ts'
 import { useContent } from './content.ts'
 import { formatRoute, parseRoute } from './routes.ts'
 import type { Route } from './routes.ts'
@@ -34,8 +35,11 @@ export function App() {
   const content = useContent()
   useTheme(settings.theme)
   const metronomeRunning = useMetronomeRunning()
+  // Explore links return to where you were in it. Read per render: a hash change re-renders.
+  const exploreHref = route.view === 'explore' ? formatRoute(route) : (exploreHash() ?? formatRoute({ view: 'explore' }))
 
   useEffect(() => installUnlock(), [])
+  useEffect(() => installEscapeStop(), [])
   useEffect(() => {
     getEngine().setVolume(settings.volume)
   }, [settings.volume])
@@ -67,14 +71,14 @@ export function App() {
         Skip to content
       </a>
       <header className={styles.header}>
-        <a className={styles.brand} href={formatRoute({ view: 'explore' })}>
+        <a className={styles.brand} href={exploreHref}>
           Banjer
         </a>
         <nav aria-label="Main">
           <ul className={styles.nav} role="list">
             {NAV.map((n) => (
               <li key={n.view}>
-                <a className={styles.navLink} href={formatRoute({ view: n.view })} aria-current={route.view === n.view ? 'page' : undefined}>
+                <a className={styles.navLink} href={n.view === 'explore' ? exploreHref : formatRoute({ view: n.view })}aria-current={route.view === n.view ? 'page' : undefined}>
                   {n.label}
                 </a>
               </li>

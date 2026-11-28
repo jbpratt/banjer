@@ -10,6 +10,7 @@ import {
   hasDoubleAccidental,
   isClose,
   isSpelledNote,
+  isVoicingOf,
   majorForms,
   openMidi,
   parseChord,
@@ -17,18 +18,24 @@ import {
   pitchClass,
   prettyNote,
   SCALES,
+  scaleDegree,
   scaleNotes,
   scalePositions,
+  shapeMidis,
   simplestRoot,
+  simplifyNote,
   soundingMidi,
+  spell,
   spellInChord,
+  spellInScale,
 } from '../../../theory/index.ts'
 import type { DerivedVoicing, DiatonicChord, Frets4, KeyInfo, Move, SpelledNote, TriadForm, Unreachable } from '../../../theory/index.ts'
 import type { FretMarker, PitchRingProps } from '../../../ui/instrument/types.ts'
 import { spokenNote } from '../../markers.ts'
 import type { ExploreMode } from '../../routes.ts'
+import type { LabelMode, StrumStyle } from '../../settings.ts'
 
-export type LabLabels = 'degree' | 'note'
+export type LabLabels = LabelMode
 
 /** '1' → 'R', 'b7' → '♭7', '#5' → '♯5', 'bb7' → '𝄫7'. */
 export function degreeText(d: string): string {
@@ -72,6 +79,27 @@ export function labCards(setup: Setup, root: SpelledNote, quality: string): LabC
   return majorForms(setup, root)
     .map((form) => ({ form, ...deriveWithReason(form, quality) }))
     .filter((c) => c.voicing || isClose('', c.form.degrees))
+}
+
+/**
+ * Which card to select after the chord, tuning or capo changes, so the hand stays put:
+ * the same major form when only the quality changed (D → D7 keeps the D shape at 7), else
+ * the same stack nearest where the hand was (G's F shape at 5 → A's at 7), else the nearest
+ * playable card. `prev` is the form of the card that was selected.
+ */
+export function keepCard(prev: TriadForm | null | undefined, cards: readonly LabCard[]): number {
+  const ok = cards.flatMap((c, i) => (c.voicing ? [i] : []))
+  if (ok.length === 0) return 0
+  if (!prev) return ok[0]!
+  const key = prev.frets.join(',')
+  const same = cards.findIndex((c) => c.form.frets.join(',') === key)
+  if (same >= 0 && cards[same]!.voicing) return same
+  const dist = (i: number) => Math.abs(cards[i]!.form.position - prev.position)
+  const nearest = (pool: number[]) => pool.reduce((a, b) => (dist(b) < dist(a) ? b : a))
+  // Same form but this quality can't be reached from it: stay in that part of the neck.
+  if (same >= 0) return nearest(ok)
+  const sameStack = ok.filter((i) => cards[i]!.form.stack === prev.stack)
+  return nearest(sameStack.length > 0 ? sameStack : ok)
 }
 
 /** A card's name: its open-G nickname, "Open" at the nut, or its stack ("R 5 R 3 shape"). */
@@ -137,8 +165,138 @@ export function voicingShape(setup: Setup, symbol: string, frets: Frets4, droneF
 
 /** Pitches to strum: drone (if it fits) then strings 4 → 1. */
 export function strumMidis(setup: Setup, frets: Frets4, droneFits: boolean): number[] {
+  const s = voicingStrum(setup, frets, droneFits)
+  return s.drone === null ? s.inner : [s.drone, ...s.inner]
+}
+
+// ── Strums ────────────────────────────────────────────────────────────────
+
+/** A chord's pitches by string: strings 4 → 1 (played ones), and the 5th string apart. */
+export interface Strum {
+  inner: number[]
+  drone: number | null
+}
+
+/** One `audition` call: these pitches, this far apart, starting this long from now. */
+export interface StrumStep {
+  midis: number[]
+  strumMs: number
+  delayMs: number
+}
+
+/** Between strings in a down or up stroke. */
+export const STRUM_MS = 30
+export const ARPEGGIO_MS = 250
+/** The brush is quicker than a strum: the nail falls through the strings. */
+export const BRUSH_MS = 15
+/** From the brush's last string to the thumb on the 5th. */
+export const BRUSH_THUMB_MS = 150
+/** From one chord's last string to the next chord, when two play back to back. */
+export const NEXT_CHORD_MS = 800
+
+export function voicingStrum(setup: Setup, frets: Frets4, droneFits: boolean): Strum {
   const inner = [4, 3, 2, 1].map((s) => soundingMidi(setup, { string: s as StringNum, fret: frets[s - 1]! }))
-  return droneFits ? [openMidi(setup, 5), ...inner] : inner
+  return { inner, drone: droneFits ? openMidi(setup, 5) : null }
+}
+
+/** An authored shape's strum, as written: its drone plays even where it rubs (open G's D). */
+export function shapeStrum(setup: Setup, shape: ChordShape): Strum {
+  const inner: number[] = []
+  for (const s of [4, 3, 2, 1] as const) {
+    const fret = shape.frets[s - 1]
+    if (fret != null) inner.push(soundingMidi(setup, { string: s, fret }))
+  }
+  const f5 = shape.frets[4]
+  return { inner, drone: f5 == null ? null : soundingMidi(setup, { string: 5, fret: f5 }) }
+}
+
+/** How a strum style plays: one or two audition calls. */
+export function strumPlan(s: Strum, style: StrumStyle, delayMs = 0): StrumStep[] {
+  const down = s.drone === null ? s.inner : [s.drone, ...s.inner]
+  switch (style) {
+    case 'down':
+      return [{ midis: down, strumMs: STRUM_MS, delayMs }]
+    case 'up':
+      return [{ midis: [...down].reverse(), strumMs: STRUM_MS, delayMs }]
+    case 'arpeggio':
+      return [{ midis: down, strumMs: ARPEGGIO_MS, delayMs }]
+    case 'brush': {
+      const brush = { midis: s.inner, strumMs: BRUSH_MS, delayMs }
+      if (s.drone === null) return [brush]
+      return [brush, { midis: [s.drone], strumMs: 0, delayMs: delayMs + (s.inner.length - 1) * BRUSH_MS + BRUSH_THUMB_MS }]
+    }
+  }
+}
+
+/** When the strum's last note starts, in ms after its first. */
+export function strumLength(s: Strum, style: StrumStyle): number {
+  const steps = strumPlan(s, style)
+  return Math.max(0, ...steps.map((st) => st.delayMs + Math.max(0, st.midis.length - 1) * st.strumMs))
+}
+
+/** Delay for a second chord played after `first`, so the gap feels the same in every style. */
+export function nextChordDelay(first: Strum, style: StrumStyle): number {
+  return strumLength(first, style) + NEXT_CHORD_MS
+}
+
+// ── Capo and library shapes ──────────────────────────────────────────────
+
+/**
+ * The chord shape that sounds `root`+`quality` under a capo: A with capo 2 is a G shape.
+ * Named plainly (F♯ capo 1 is an F shape, not E♯).
+ */
+export function capoShapeSymbol(root: SpelledNote, quality: string, capo: number): string {
+  if (capo === 0) return root + quality
+  return simplifyNote(spell(pitchClass(pcOf(root) - capo), root)) + quality
+}
+
+/** "G shape, capo 2" for A with capo 2; null without a capo. */
+export function capoText(root: SpelledNote, quality: string, capo: number): string | null {
+  return capo === 0 ? null : `${prettyNote(capoShapeSymbol(root, quality, capo))} shape, capo ${capo}`
+}
+
+/**
+ * Whether an authored shape plays `root`+`quality` under this setup: it's named for the
+ * chord the capo turns it into (a G shape at capo 2 for A), or strings 1–4 spell it
+ * (ignoring the drone, which may clash).
+ */
+export function isShapeOf(setup: Setup, shape: ChordShape, root: SpelledNote, quality: string): boolean {
+  if (shape.tuning !== setup.tuning) return false
+  const named = parseChord(shape.symbol)
+  if (named && named.quality === quality && pitchClass(pcOf(named.root) + setup.capo) === pcOf(root)) return true
+  const [a, b, c, d] = shape.frets
+  return isVoicingOf(shapeMidis(setup, { ...shape, frets: [a, b, c, d, null] }), root + quality)
+}
+
+/** The authored default for this chord: the first shape named for it (under the capo). */
+export function defaultShapeFor(setup: Setup, shapes: readonly ChordShape[], root: SpelledNote, quality: string): ChordShape | undefined {
+  return shapes.find((s) => {
+    const named = parseChord(s.symbol)
+    return s.tuning === setup.tuning && named?.quality === quality && pitchClass(pcOf(named.root) + setup.capo) === pcOf(root)
+  })
+}
+
+/** What a chord button strums: the authored default shape, else the lab's first voicing. */
+export function chordStrum(setup: Setup, shapes: readonly ChordShape[], root: SpelledNote, quality: string): Strum | null {
+  const shape = defaultShapeFor(setup, shapes, root, quality)
+  if (shape) return shapeStrum(setup, shape)
+  const v = labCards(setup, root, quality).find((c) => c.voicing)?.voicing
+  return v ? voicingStrum(setup, v.frets, droneDegree(setup, root, quality) !== null) : null
+}
+
+/** "String 2, fret 1, C (♭7)": a tapped note, spelled and numbered in the chord. */
+export function labTapText(setup: Setup, pos: Position, root: SpelledNote, quality: string): string {
+  const pc = pitchClass(soundingMidi(setup, pos))
+  const d = chordDegree(quality, pitchClass(pc - pcOf(root)))
+  const note = d ? spellInChord(root, quality, pc) : spell(pc, root)
+  return `String ${pos.string}, fret ${pos.fret}, ${prettyNote(note)}${d ? ` (${degreeText(d)})` : ''}`
+}
+
+/** "String 3, fret 2, A (2)": a tapped note, spelled and numbered in the major key. */
+export function keyTapText(setup: Setup, pos: Position, key: SpelledNote): string {
+  const pc = pitchClass(soundingMidi(setup, pos))
+  const d = scaleDegree(key, 'major', pc)
+  return `String ${pos.string}, fret ${pos.fret}, ${prettyNote(spellInScale(key, 'major', pc))}${d ? ` (${d})` : ''}`
 }
 
 function samePos(a: Position, b: Position): boolean {

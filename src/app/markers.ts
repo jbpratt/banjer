@@ -14,19 +14,8 @@ import {
   spellInChord,
 } from '../theory/index.ts'
 import type { SpelledNote } from '../theory/index.ts'
-import type { LabelMode } from './settings.ts'
 
 export type LabelKind = 'note' | 'interval' | 'finger' | 'none'
-
-/** `auto` means intervals: shapes and scales read best as degrees. */
-export function resolveLabels(setting: LabelMode, _context: 'shape' | 'scale' | 'explore'): LabelKind {
-  return setting === 'auto' ? 'interval' : setting
-}
-
-/** N cycles interval → note → finger. */
-export function cycleLabels(k: LabelKind): LabelKind {
-  return k === 'interval' ? 'note' : k === 'note' ? 'finger' : 'interval'
-}
 
 /** 'Bbm7b5' → 'B♭m7♭5', 'F##' → 'F𝄪'. */
 export function prettyAccidentals(s: string): string {

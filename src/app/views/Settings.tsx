@@ -30,11 +30,8 @@ export function Settings({ settings }: { settings: S }) {
         <label className={styles.field}>
           Fretboard labels
           <select value={settings.labels} onChange={(e) => updateSettings({ labels: e.target.value as S['labels'] })}>
-            <option value="auto">Automatic (intervals)</option>
+            <option value="degree">Degrees</option>
             <option value="note">Note names</option>
-            <option value="interval">Intervals</option>
-            <option value="finger">Fingers</option>
-            <option value="none">None</option>
           </select>
         </label>
 
