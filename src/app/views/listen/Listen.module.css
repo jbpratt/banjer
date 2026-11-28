@@ -416,3 +416,170 @@
     border-color: ButtonText;
   }
 }
+
+/* Locked while a take records: dimmed, and `inert` takes it out of reach. */
+.lockable {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lockable[data-locked] {
+  opacity: 0.6;
+}
+
+/* ── Key and tuning, takes ────────────────────────────────────────────── */
+.match,
+.takes {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.matchRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chip[aria-checked='true'] {
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 -3px 0 var(--color-accent-strong);
+}
+
+.chip:disabled {
+  color: var(--color-ink-subtle);
+  border-color: var(--color-border);
+}
+
+.matchResult {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.matchLine {
+  margin: 0;
+  font-size: var(--font-size-md);
+  overflow-wrap: anywhere;
+}
+
+.matchActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.matchActions a.button {
+  color: inherit;
+  text-decoration: none;
+}
+
+.matchSetup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Record: a dot that turns into a square while recording (shape, not just color). */
+.record {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit-target);
+  padding-inline: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  font-weight: var(--font-weight-semibold);
+}
+
+.record:disabled {
+  color: var(--color-ink-subtle);
+}
+
+.recDot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--color-status-lost);
+}
+
+.record[data-on] {
+  border-color: var(--color-status-lost);
+  background: var(--color-status-lost-soft);
+}
+
+.record[data-on] .recDot {
+  border-radius: var(--radius-xs);
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-status-lost);
+  background: var(--color-status-lost-soft);
+}
+
+.takePanel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.takeWaves {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.takeLane {
+  position: relative;
+  height: 4rem;
+}
+
+.takeLane[data-take] .canvas {
+  color: var(--color-accent-strong);
+}
+
+.laneLabel {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-ink-muted);
+}
+
+.balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-weight: var(--font-weight-semibold);
+}
+
+.balance .slider {
+  min-width: 8rem;
+}

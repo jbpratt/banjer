@@ -23,6 +23,8 @@ import {
 } from './listen.ts'
 import type { ListenLink, LoopStore, SeenLink, Source } from './listen.ts'
 import styles from './Listen.module.css'
+import { Matcher } from './Matcher.tsx'
+import { Takes } from './Takes.tsx'
 import { Waveform } from './Waveform.tsx'
 
 const LOOPS_KEY = 'banjer:loops'
@@ -79,6 +81,8 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
   const [store, setStore] = useState<LoopStore>(() => parseLoopStore(readStorage(LOOPS_KEY)))
   const [loopName, setLoopName] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
+  /** A take is recording: the loop's settings are locked so the take matches what plays. */
+  const [recording, setRecording] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   /** Bumped per load, so a slow fetch can't land over a newer source. */
   const loadGen = useRef(0)
@@ -300,6 +304,7 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
           {st.duration > REGION.max && (
             <p className={styles.muted}>Loops are up to {REGION.max} s long. Drag A and B to pick the part.</p>
           )}
+          <div className={styles.lockable} inert={recording} data-locked={recording || undefined}>
           <Waveform
             samples={samples}
             sampleRate={looper!.sampleRate()}
@@ -387,7 +392,10 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
               onChange={(v) => looper!.setCents(v)}
             />
           </div>
-          <p className={styles.hint}>Recording sounds 30¢ sharp? Fine pitch it, or tune to it.</p>
+          </div>
+          {recording && <p className={styles.muted}>The loop’s settings are locked while you record.</p>}
+
+          <Matcher looper={looper!} state={st} sourceKey={key!} />
 
           <section className={styles.loops} aria-labelledby={`${ids.name}-h`}>
             <h2 id={`${ids.name}-h`} className={styles.subtitle}>
@@ -443,6 +451,8 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
             </form>
             <p className={styles.muted}>Kept in this browser for this recording only.</p>
           </section>
+
+          <Takes looper={looper!} state={st} sourceKey={key!} sourceName={source.name} onRecording={setRecording} />
 
           <div className={styles.linkRow}>
             {source.kind === 'url' ? (
