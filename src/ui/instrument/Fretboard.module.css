@@ -148,6 +148,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The brush: where the nail falls in the strike zone. Outline + label, not colour alone. */
+.brushBand {
+  fill: rgb(230 159 0 / 0.16);
+  stroke: var(--color-accent);
+  stroke-width: 2px;
+}
+
+.brushThumb {
+  fill: none;
+  stroke: var(--role-thumb);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+
+.brushLabel {
+  fill: var(--color-accent-strong);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
 /* Explorer hit targets */
 .target {
   cursor: pointer;

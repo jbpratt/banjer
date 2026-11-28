@@ -512,7 +512,35 @@ export function markerRadius(role: MarkerRole, d: number): number {
       return (1.2 * d) / Math.sqrt(3)
     case 'muted':
       return 0.28 * d * Math.SQRT2
+    case 'chime':
+      return chimeRadius(d)
   }
+}
+
+/** A chime is a little smaller than a chord tone: it sits over a wire, between two cells. */
+export const CHIME_SCALE = 0.84
+
+/** Circumradius of the chime hexagon: its flats sit CHIME_SCALE·d apart. */
+export function chimeRadius(d: number): number {
+  return (CHIME_SCALE * d) / 2 / Math.cos(Math.PI / 6)
+}
+
+/** Points of a regular hexagon (flat top) with circumradius r, centred at 0,0. */
+export function hexagonPoints(r: number): [number, number][] {
+  return Array.from({ length: 6 }, (_, i) => {
+    const a = (Math.PI / 3) * i
+    return [r * Math.cos(a), r * Math.sin(a)] as [number, number]
+  })
+}
+
+/**
+ * Where a chime marker sits: over fret wire n (its neck fret), where the finger touches.
+ * Null when that wire is outside the window.
+ */
+export function wirePoint(g: BoardGeometry, setup: Setup, pos: Position): { x: number; y: number } | null {
+  const n = neckFret(setup, pos)
+  if (n < Math.max(1, g.lo) || n > g.hi) return null
+  return { x: fretWireX(g, n), y: stringY(g.layout, pos.string) }
 }
 
 /** Halo ring radius around an active marker: the shape's radius (scaled) + 4.5. */
@@ -576,6 +604,7 @@ const ROLE_WORD: Readonly<Record<MarkerRole, string>> = {
   melody: 'melody',
   thumb: 'thumb',
   muted: 'muted',
+  chime: 'natural harmonic',
 }
 
 const STATE_WORD: Readonly<Record<MarkerState, string>> = { active: 'sounding', next: 'ghost', dim: 'faint' }

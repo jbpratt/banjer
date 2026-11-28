@@ -1,9 +1,11 @@
 import type { Finger } from '../../domain/types.ts'
 import {
   badgeOffset,
+  chimeRadius,
   diamondPoints,
   displayLabel,
   haloRadius,
+  hexagonPoints,
   roundedPolygonPath,
   trianglePoints,
 } from './fretboardGeometry.ts'
@@ -57,6 +59,10 @@ export function MarkerGlyph({ role, d, state, label, finger, leftHanded = false 
       shape = <path className={styles.shape} d={roundedPolygonPath(trianglePoints(1.2 * d), 0.05 * d)} />
       labelY = 0.06 * d
       break
+    case 'chime':
+      // A hollow hexagon: a node you touch, not a note you fret.
+      shape = <path className={styles.shape} d={roundedPolygonPath(hexagonPoints(chimeRadius(d)), 0.05 * d)} />
+      break
     case 'muted': {
       const a = 0.28 * d
       const xPath = `M${-a} ${-a} L${a} ${a} M${a} ${-a} L${-a} ${a}`
@@ -79,7 +85,7 @@ export function MarkerGlyph({ role, d, state, label, finger, leftHanded = false 
           <text
             className={styles.label}
             y={labelY}
-            fontSize={role === 'thumb' ? 0.42 * d : fontSize}
+            fontSize={role === 'thumb' || role === 'chime' ? (text.length > 1 ? 0.36 : 0.42) * d : fontSize}
             textAnchor="middle"
             dominantBaseline="central"
           >

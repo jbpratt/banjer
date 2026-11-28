@@ -21,6 +21,9 @@ import {
   spikeGeometry,
   stringY,
   targetName,
+  trianglePoints,
+  roundedPolygonPath,
+  wirePoint,
   type BoardGeometry,
 } from './fretboardGeometry.ts'
 import { useElementWidth, usePrefersReducedMotion } from './hooks.ts'
@@ -67,6 +70,8 @@ export function Fretboard({
   showOpenNames = true,
   focus,
   onSelect,
+  onSelectChime,
+  brush,
   label,
   className,
 }: FretboardProps) {
@@ -99,10 +104,21 @@ export function Fretboard({
   const fifth = fifthStringGeometry(g)
   const boardLeft = g.hasNut ? layout.nutStart : g.X0
 
+  // The strike zone's narrow end, so the band never pokes past its slanted edge.
+  const brushBand = useMemo(() => {
+    if (!brush || brush.strings.length === 0) return null
+    const lo = Math.min(...brush.strings)
+    const hi = Math.max(...brush.strings)
+    const top = stringY(layout, lo) - 0.34 * layout.s
+    const bottom = stringY(layout, hi) + 0.34 * layout.s
+    const x = strikeEdgeAt(g, top) + 4
+    return { x, width: layout.strikeEnd - 4 - x, top, bottom, thumb: brush.thumb ?? true }
+  }, [brush, layout, g])
+
   const mutedStrings = new Set(markers.filter((m) => m.role === 'muted').map((m) => m.pos.string))
 
   const placed = markers
-    .map((m, i) => ({ m, i, p: markerPoint(g, setup, m.pos) }))
+    .map((m, i) => ({ m, i, p: m.role === 'chime' ? wirePoint(g, setup, m.pos) : markerPoint(g, setup, m.pos) }))
     .filter((e): e is { m: FretMarker; i: number; p: { x: number; y: number } } => e.p !== null)
     .sort((a, b) => z(a.m) - z(b.m))
 
@@ -112,6 +128,8 @@ export function Fretboard({
   /** The position whose marker shows its other label (note ↔ degree): hovered or keyboard-focused. */
   const [peek, setPeek] = useState<string | null>(null)
   const posKey = (pos: { string: number; fret: number }) => `${pos.string}-${pos.fret}`
+  // A chime shares its position with the fretted cell before its wire; it peeks on its own.
+  const peekKey = (m: FretMarker) => (m.role === 'chime' ? `w${posKey(m.pos)}` : posKey(m.pos))
   const targetRefs = useRef<(SVGGElement | null)[]>([])
   const cur = Math.min(cursor, Math.max(0, targets.length - 1))
 
@@ -139,13 +157,15 @@ export function Fretboard({
   const rolesShown = [...new Set(markers.map((m) => m.role))]
   // Several markers can share a cell (a dim shape under the selected one): name the most prominent.
   const markerAt = (string: number, fret: number) =>
-    markers.filter((m) => m.pos.string === string && m.pos.fret === fret).sort((p, q) => z(q) - z(p))[0]
+    markers
+      .filter((m) => m.role !== 'chime' && m.pos.string === string && m.pos.fret === fret)
+      .sort((p, q) => z(q) - z(p))[0]
 
   // On a scrolling board, keep the interesting frets in view: [lo, hi] neck frets.
   const focusRange = useMemo((): readonly [number, number] | undefined => {
     if (focus) return focus
     const active = markers.filter((m) => m.state === 'active')
-    const bold = markers.some((m) => m.state === 'dim') ? markers.filter((m) => m.state === undefined) : []
+    const bold = markers.some((m) => m.state === 'dim') ? markers.filter((m) => m.state === undefined && m.role !== 'chime') : []
     const set = active.length > 0 ? active : bold
     if (set.length === 0) return undefined
     // The 5th string's open drone sits at its peg wherever the shape is; leave it out.
@@ -330,6 +350,27 @@ export function Fretboard({
               <rect className={styles.spike} x={spike.x - 3.5} y={spike.y - 3.5} width={7} height={7} rx={2} />
             </>
           )}
+
+          {/* 9. Brush: a band over the strings the nail hits, a thumb on the 5th */}
+          {brushBand && (
+            <>
+              <rect
+                className={styles.brushBand}
+                x={brushBand.x}
+                y={brushBand.top}
+                width={brushBand.width}
+                height={brushBand.bottom - brushBand.top}
+                rx={Math.min(10, brushBand.width / 2)}
+              />
+              {brushBand.thumb && (
+                <path
+                  className={styles.brushThumb}
+                  transform={`translate(${brushBand.x + brushBand.width / 2} ${stringY(layout, 5) + 0.06 * s})`}
+                  d={roundedPolygonPath(trianglePoints(0.42 * s), 2)}
+                />
+              )}
+            </>
+          )}
         </g>
 
         {/* Text: never mirrored */}
@@ -350,6 +391,11 @@ export function Fretboard({
                 </text>
               )
             })}
+          {brushBand && (
+            <text className={styles.brushLabel} x={X(brushBand.x + brushBand.width / 2)} y={layout.rulerBaseline} textAnchor="middle">
+              brush
+            </text>
+          )}
           {rulerFrets(g).map(({ n, x }) => (
             <text key={n} className={styles.ruler} x={X(x)} y={layout.rulerBaseline} textAnchor="middle">
               {n}
@@ -365,7 +411,7 @@ export function Fretboard({
                 role={m.role}
                 d={d}
                 state={m.state}
-                label={m.altLabel && peek === posKey(m.pos) ? m.altLabel : m.label}
+                label={m.altLabel && peek === peekKey(m) ? m.altLabel : m.label}
                 finger={m.finger}
                 leftHanded={leftHanded}
               />
@@ -411,6 +457,29 @@ export function Fretboard({
               </g>
             )
           })}
+        {onSelectChime &&
+          placed
+            .filter(({ m }) => m.role === 'chime')
+            .map(({ m, i, p }) => {
+              const pitch = noteName(Math.round(m.midi ?? soundingMidi(setup, m.pos)))
+              const k = peekKey(m)
+              return (
+                <g
+                  key={`chime-${i}`}
+                  className={styles.target}
+                  role="button"
+                  tabIndex={-1}
+                  aria-label={targetName(m.pos.string, m.pos.fret, pitch, m)}
+                  onClick={() => onSelectChime(m)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') setPeek(k)
+                  }}
+                  onPointerLeave={() => setPeek((v) => (v === k ? null : v))}
+                >
+                  <circle className={styles.hit} cx={X(p.x)} cy={p.y} r={markerRadius('chime', d) + 4} />
+                </g>
+              )
+            })}
       </svg>
       {scroll && (
         <div className={styles.snaps} aria-hidden="true">

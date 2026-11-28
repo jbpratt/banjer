@@ -7,6 +7,9 @@ import {
   MIN_TEXT_PX,
   boardGeometry,
   boardViewBox,
+  chimeRadius,
+  hexagonPoints,
+  wirePoint,
   capoGeometry,
   cellCenterX,
   cellWidth,
@@ -329,5 +332,28 @@ describe('accessible names for positions', () => {
     expect(targetName(1, 1, 'D#4', { pos: { string: 1, fret: 1 }, role: 'chord', spoken: 'E flat', state: 'next' })).toBe(
       'string 1, fret 1, E flat 4, chord tone, ghost',
     )
+  })
+})
+
+describe('chime placement', () => {
+  const setup: Setup = { tuning: 'open-g', capo: 0 }
+  const g = boardGeometry(BOARD_DESKTOP, [0, 15])
+
+  it('sits over the fret wire, not in the cell', () => {
+    expect(wirePoint(g, setup, { string: 1, fret: 12 })).toEqual({ x: fretWireX(g, 12), y: markerPoint(g, setup, { string: 1, fret: 12 })!.y })
+    expect(wirePoint(g, setup, { string: 1, fret: 19 })).toBeNull()
+  })
+
+  it('counts from the capo, and the 5th string at its neck fret', () => {
+    const capo: Setup = { tuning: 'open-g', capo: 2 }
+    expect(wirePoint(g, capo, { string: 1, fret: 12 })?.x).toBeCloseTo(fretWireX(g, 14))
+    expect(wirePoint(g, setup, { string: 5, fret: 12 })?.x).toBeCloseTo(fretWireX(g, 12))
+  })
+
+  it('draws a hexagon whose radius is its marker radius', () => {
+    const pts = hexagonPoints(10)
+    expect(pts).toHaveLength(6)
+    for (const [x, y] of pts) expect(Math.hypot(x, y)).toBeCloseTo(10)
+    expect(markerRadius('chime', 40)).toBeCloseTo(chimeRadius(40))
   })
 })
