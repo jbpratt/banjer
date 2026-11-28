@@ -12,7 +12,7 @@ import {
   SPEED_PRESETS,
   audioUrl,
   formatListenQuery,
-  parseListenQuery,
+  linkUpdate,
   parseLoopStore,
   signed,
   sourceKey,
@@ -21,8 +21,10 @@ import {
   withLoop,
   withoutLoop,
 } from './listen.ts'
-import type { ListenLink, LoopStore, Source } from './listen.ts'
+import type { ListenLink, LoopStore, SeenLink, Source } from './listen.ts'
 import styles from './Listen.module.css'
+import { Matcher } from './Matcher.tsx'
+import { Takes } from './Takes.tsx'
 import { Waveform } from './Waveform.tsx'
 
 const LOOPS_KEY = 'banjer:loops'
@@ -79,11 +81,13 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
   const [store, setStore] = useState<LoopStore>(() => parseLoopStore(readStorage(LOOPS_KEY)))
   const [loopName, setLoopName] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
+  /** A take is recording: the loop's settings are locked so the take matches what plays. */
+  const [recording, setRecording] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   /** Bumped per load, so a slow fetch can't land over a newer source. */
   const loadGen = useRef(0)
-  /** The query this view last applied or wrote, per looper: not applied again. */
-  const seen = useRef<{ looper: Looper | null; query: string | null }>({ looper: null, query: null })
+  /** The route query this view last applied, per looper: not applied again. */
+  const seen = useRef<SeenLink<Looper>>({ looper: null, query: null })
 
   const ids = { url: useId(), file: useId(), speed: useId(), semi: useId(), cents: useId(), name: useId(), link: useId() }
 
@@ -143,22 +147,28 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
     await loadBuffer(looper, data, { kind: 'file', name: file.name, size: file.size }, gen)
   }
 
-  // A link: apply its settings, loading its source if it isn't the one playing.
+  // A link: apply its settings when the route delivers a new one, loading its source if it
+  // isn't the one playing. Only the route's own query counts as seen: the address sync below
+  // rewrites the hash quietly and must not make an old link look new (it would reload it over
+  // whatever was opened since).
+  const sourceRef = useRef(source)
+  sourceRef.current = source
   useEffect(() => {
     if (!looper) return
-    const query = route.query ?? null
-    if (seen.current.looper === looper && seen.current.query === query) return
-    seen.current = { looper, query }
-    const link = parseListenQuery(query ?? undefined)
+    const next = linkUpdate(seen.current, looper, route.query)
+    if (!next) return
+    seen.current = next.seen
+    const link = next.link
     if (!link) return
     if (link.speed !== undefined) looper.setSpeed(link.speed)
     if (link.semi !== undefined) looper.setSemitones(link.semi)
     if (link.cents !== undefined) looper.setCents(link.cents)
     setUrl(link.src)
-    if (source?.kind === 'url' && source.url === link.src && looper.state().status === 'ready') {
+    const src = sourceRef.current
+    if (src?.kind === 'url' && src.url === link.src && looper.state().status === 'ready') {
       if (link.a !== undefined || link.b !== undefined) looper.setRegion(link.a ?? 0, link.b ?? Infinity)
     } else void loadUrl(looper, link.src, link)
-  }, [looper, route.query, source, loadUrl])
+  }, [looper, route.query, loadUrl])
 
   // Keep the address a link to what's playing (URL sources), quietly: no hashchange, no history.
   useEffect(() => {
@@ -177,7 +187,6 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
           : null
       const hash = query ? `#/listen?${query}` : '#/listen'
       if (window.location.hash !== hash) window.history.replaceState(window.history.state, '', hash)
-      seen.current = { looper, query }
     }, 300)
     return () => clearTimeout(t)
   }, [looper, ready, source, st.region.start, st.region.end, st.speed, st.semitones, st.cents])
@@ -295,6 +304,7 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
           {st.duration > REGION.max && (
             <p className={styles.muted}>Loops are up to {REGION.max} s long. Drag A and B to pick the part.</p>
           )}
+          <div className={styles.lockable} inert={recording} data-locked={recording || undefined}>
           <Waveform
             samples={samples}
             sampleRate={looper!.sampleRate()}
@@ -382,7 +392,10 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
               onChange={(v) => looper!.setCents(v)}
             />
           </div>
-          <p className={styles.hint}>Recording sounds 30¢ sharp? Fine pitch it, or tune to it.</p>
+          </div>
+          {recording && <p className={styles.muted}>The loop’s settings are locked while you record.</p>}
+
+          <Matcher looper={looper!} state={st} sourceKey={key!} />
 
           <section className={styles.loops} aria-labelledby={`${ids.name}-h`}>
             <h2 id={`${ids.name}-h`} className={styles.subtitle}>
@@ -438,6 +451,8 @@ export function Listen({ route }: { route: Extract<Route, { view: 'listen' }> })
             </form>
             <p className={styles.muted}>Kept in this browser for this recording only.</p>
           </section>
+
+          <Takes looper={looper!} state={st} sourceKey={key!} sourceName={source.name} onRecording={setRecording} />
 
           <div className={styles.linkRow}>
             {source.kind === 'url' ? (
