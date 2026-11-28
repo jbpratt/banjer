@@ -1,0 +1,150 @@
+/* Keys: mode edits, drone map, and the jam-key finder. Tokens from src/styles/tokens.css. */
+
+/* ── Mode edits: a dashed outline and ↓ on each degree that differs from major ── */
+.changedNote {
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+}
+
+.changeGlyph {
+  margin-inline-end: 0.15em;
+  font-weight: var(--font-weight-bold);
+}
+
+.changes ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+/* ── Drone map: one cell per chord, in the chips' order ──────────────────── */
+.droneTitle {
+  margin-block: var(--space-5) var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+.droneMap {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container explore (width < 34rem) {
+  .droneMap {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.droneCell {
+  display: grid;
+  justify-items: center;
+  gap: 0.125rem;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  text-align: center;
+}
+
+/* Shape carries the role with the glyph and word: solid for a chord tone, dashed for a clash. */
+.droneCell[data-role='clash'] {
+  border: 1px dashed var(--color-border-strong);
+  background: var(--color-surface-sunken);
+}
+
+.droneCell[data-role='chord'] {
+  border-color: var(--color-border-strong);
+}
+
+.droneDegree {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.droneRole {
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* ── Jam-key finder ──────────────────────────────────────────────────────── */
+.jam {
+  margin-block: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.jamTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+.jamCheck {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.jamCheck[data-clash] {
+  padding: var(--space-1) var(--space-2);
+  border-inline-start: 3px solid var(--color-status-lost);
+  background: var(--color-status-lost-soft);
+  font-weight: var(--font-weight-semibold);
+}
+
+.jamList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jamRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.jamWhat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.jamRetune {
+  flex-basis: 100%;
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+}
+
+.inUse {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent-strong);
+}
+
+.jamMore summary {
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.jamNone {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+}

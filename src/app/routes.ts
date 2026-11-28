@@ -1,14 +1,18 @@
 /** Hash routes. No router: the hash is the whole navigation state. */
 import type { TuningId } from '../domain/types.ts'
-import { TUNINGS } from '../theory/index.ts'
+import { MODE_IDS, TUNINGS } from '../theory/index.ts'
+import type { ModeId } from '../theory/index.ts'
 import { parseCapo } from './settings.ts'
 
 export type ExploreMode = 'chords' | 'keys' | 'scales'
 const EXPLORE_MODES: readonly ExploreMode[] = ['chords', 'keys', 'scales']
 
 export type Route =
-  /** `subject`: a chord symbol in chords mode ('D7'), a key in keys mode ('G'). */
-  | { view: 'explore'; mode?: ExploreMode; subject?: string; setup?: RouteSetup }
+  /**
+   * `subject`: a chord symbol in chords mode ('D7'), a key in keys mode ('G'). `keyMode`: the
+   * key's mode in keys mode (`#/explore/keys/A/dorian`); absent means major, and major is never written.
+   */
+  | { view: 'explore'; mode?: ExploreMode; subject?: string; keyMode?: ModeId; setup?: RouteSetup }
   | { view: 'settings' }
   | { view: 'gallery' }
 
@@ -44,7 +48,7 @@ function seg(s: string | undefined): string | undefined {
 
 export function parseRoute(hash: string): Route {
   const [path, query] = hash.replace(/^#\/?/, '').split('?', 2)
-  const [head, a, b] = path!.split('/')
+  const [head, a, b, c] = path!.split('/')
   switch (head) {
     case 'settings':
       return { view: 'settings' }
@@ -53,8 +57,16 @@ export function parseRoute(hash: string): Route {
     case 'explore': {
       const mode = EXPLORE_MODES.find((m) => m === a)
       const subject = mode ? seg(b) : undefined
+      // Unknown modes ('lydian') and 'major' read as major.
+      const keyMode = mode === 'keys' && subject ? MODE_IDS.find((m) => m !== 'major' && m === c) : undefined
       const setup = parseQuery(query)
-      return { view: 'explore', ...(mode ? { mode } : {}), ...(subject ? { subject } : {}), ...(setup ? { setup } : {}) }
+      return {
+        view: 'explore',
+        ...(mode ? { mode } : {}),
+        ...(subject ? { subject } : {}),
+        ...(keyMode ? { keyMode } : {}),
+        ...(setup ? { setup } : {}),
+      }
     }
     default:
       return { view: 'explore' }
@@ -69,6 +81,7 @@ export function formatRoute(r: Route): string {
       return '#gallery'
     case 'explore':
       if (!r.mode) return '#/explore'
-      return r.subject ? `#/explore/${r.mode}/${encodeURIComponent(r.subject)}` : `#/explore/${r.mode}`
+      if (!r.subject) return `#/explore/${r.mode}`
+      return `#/explore/${r.mode}/${encodeURIComponent(r.subject)}${r.mode === 'keys' && r.keyMode && r.keyMode !== 'major' ? `/${r.keyMode}` : ''}`
   }
 }

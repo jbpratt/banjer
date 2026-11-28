@@ -5,8 +5,11 @@ import { clampBpm } from './tempo.ts'
 export type Theme = 'auto' | 'light' | 'dark'
 /** What Explore's fretboard markers show: chord or scale degrees, or note names. */
 export type LabelMode = 'degree' | 'note'
-/** The 5th string under a capo: spiked or retuned up with it (`fifthRaise = capo`), or left open. */
-export type FifthMode = 'capo' | 'open'
+/**
+ * The 5th string: spiked or retuned up with the capo (`fifthRaise = capo`), left open, or
+ * `tuned` by `Settings.fifthRaise` semitones (a jam setup's spike or retune, from Keys).
+ */
+export type FifthMode = 'capo' | 'open' | 'tuned'
 /**
  * How a chord sounds when tapped. `down`/`up`: one quick stroke across the strings (5 → 1 or
  * 1 → 5). `arpeggio`: one string at a time, 5 → 1. `brush`: the clawhammer brush, strings
@@ -39,6 +42,8 @@ export interface Settings {
   /** Explore's capo fret for strings 1–4, 0–9. Subjects stay the sounding chord or key. */
   capo: number
   fifth: FifthMode
+  /** Semitones the 5th string is spiked or retuned when `fifth` is 'tuned': −5 to +7. */
+  fifthRaise: number
   strum: StrumStyle
   metronome: MetronomeSettings
 }
@@ -51,13 +56,16 @@ export const DEFAULT_SETTINGS: Settings = {
   tuning: 'open-g',
   capo: 0,
   fifth: 'capo',
+  fifthRaise: 0,
   strum: 'down',
   // Old-time tunes are mostly in 2.
   metronome: { bpm: 96, beatsPerBar: 2, subdivision: 1, accent: true, open: false },
 }
 
 const THEMES: readonly Theme[] = ['auto', 'light', 'dark']
-const FIFTHS: readonly FifthMode[] = ['capo', 'open']
+const FIFTHS: readonly FifthMode[] = ['capo', 'open', 'tuned']
+export const FIFTH_RAISE_MIN = -5
+export const FIFTH_RAISE_MAX = 7
 const STRUMS: readonly StrumStyle[] = ['down', 'up', 'arpeggio', 'brush']
 const TUNING_IDS = Object.keys(TUNINGS) as TuningId[]
 
@@ -74,8 +82,13 @@ export function parseCapo(v: unknown): number | null {
 }
 
 /** Explore's instrument setup from settings. */
-export function exploreSetup(s: Pick<Settings, 'tuning' | 'capo' | 'fifth'>): Setup {
-  return { tuning: s.tuning, capo: s.capo, fifthRaise: s.fifth === 'capo' ? s.capo : 0 }
+export function exploreSetup(s: Pick<Settings, 'tuning' | 'capo' | 'fifth'> & Partial<Pick<Settings, 'fifthRaise'>>): Setup {
+  const fifthRaise = s.fifth === 'capo' ? s.capo : s.fifth === 'tuned' ? (s.fifthRaise ?? 0) : 0
+  return { tuning: s.tuning, capo: s.capo, fifthRaise }
+}
+
+function parseFifthRaise(v: unknown): number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= FIFTH_RAISE_MIN && v <= FIFTH_RAISE_MAX ? v : 0
 }
 
 function parseMetronome(raw: unknown): MetronomeSettings {
@@ -112,6 +125,7 @@ export function parseSettings(raw: string | null): Settings {
     tuning: pick(v.tuning, TUNING_IDS, d.tuning),
     capo: parseCapo(v.capo) ?? d.capo,
     fifth: pick(v.fifth, FIFTHS, d.fifth),
+    fifthRaise: parseFifthRaise(v.fifthRaise),
     strum: pick(v.strum, STRUMS, d.strum),
     metronome: parseMetronome(v.metronome),
   }
