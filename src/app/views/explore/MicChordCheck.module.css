@@ -1,0 +1,157 @@
+/* Chord check with the mic: a panel like the brush lens. Tokens only. */
+
+.check {
+  display: grid;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.head h2 {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.button,
+.quiet {
+  min-height: 2.25rem;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.button {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button:disabled {
+  opacity: 0.6;
+}
+
+.quiet {
+  background: var(--color-surface);
+}
+
+@media (pointer: coarse) {
+  .button,
+  .quiet {
+    min-height: var(--hit-target);
+  }
+}
+
+.status {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.tones {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tone {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, auto) minmax(5.5rem, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+/* The notes that make the quality: a rule on the leading edge, plus bold. */
+.tone[data-defining] {
+  border-inline-start: 3px solid var(--color-accent-strong);
+  background: var(--color-accent-soft);
+}
+
+.note {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-lg);
+}
+
+.degree {
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+}
+
+.where {
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+}
+
+.verdict {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-weight: var(--font-weight-semibold);
+}
+
+.glyph {
+  inline-size: 1em;
+  text-align: center;
+}
+
+.verdict[data-verdict='present'] {
+  color: var(--color-status-clean);
+}
+
+.verdict[data-verdict='faint'] {
+  color: var(--color-status-shaky);
+}
+
+.verdict[data-verdict='missing'] {
+  color: var(--color-status-lost);
+}
+
+.line {
+  margin: 0;
+}
+
+.strings summary {
+  cursor: pointer;
+  font-weight: var(--font-weight-semibold);
+}
+
+.strings ul {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-4);
+}
+
+.fine {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 37.5em) {
+  .tone {
+    grid-template-columns: minmax(4rem, auto) minmax(0, 1fr);
+  }
+
+  .where {
+    grid-column: 1 / -1;
+  }
+}

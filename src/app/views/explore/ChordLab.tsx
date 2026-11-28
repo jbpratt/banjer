@@ -62,6 +62,7 @@ import type { LabLabels } from './lab.ts'
 import { brushLens, shapeHeld } from './brushLens.ts'
 import type { BrushReach } from './brushLens.ts'
 import { BrushPanel, TuningCompare, brushNote } from './ChordLenses.tsx'
+import { MicChordCheck } from './MicChordCheck.tsx'
 
 interface Props {
   content: Content
@@ -266,6 +267,17 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
         Bold: the selected shape. Faint: the same chord elsewhere on the neck. Dashed: where a moved note sat in the major
         shape.
       </p>
+
+      {sel?.voicing && (
+        <MicChordCheck
+          key={`${chordKey}|${sel.voicing.frets.join('-')}`}
+          setup={setup}
+          frets={sel.voicing.frets}
+          root={root}
+          quality={quality}
+          title={`${title}, ${cardName(sel)} ${cardPosition(sel)}`}
+        />
+      )}
 
       {lens && sel?.voicing && (
         <>
