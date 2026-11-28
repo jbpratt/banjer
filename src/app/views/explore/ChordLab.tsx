@@ -59,6 +59,9 @@ import {
   voicingStrum,
 } from './lab.ts'
 import type { LabLabels } from './lab.ts'
+import { brushLens, shapeHeld } from './brushLens.ts'
+import type { BrushReach } from './brushLens.ts'
+import { BrushPanel, TuningCompare, brushNote } from './ChordLenses.tsx'
 
 interface Props {
   content: Content
@@ -104,6 +107,7 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
   }
   const select = (index: number) => setPicked(pick(index))
   const [heard, setHeard] = useState('')
+  const [reach, setReach] = useState<BrushReach>(2)
 
   const sel = cards[selected]
   const top = Math.min(FRET_COUNT, Math.max(BOARD_TOP, cardsTopFret(setup, cards)))
@@ -127,6 +131,17 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
   const library = useMemo(() => content.SHAPES.filter((s) => isShapeOf(setup, s, root, quality)), [content, setup, root, quality])
   const relations = useMemo(() => keysContaining(root, quality), [root, quality])
   const capoName = capoText(root, quality, setup.capo)
+
+  // The brush lens reads the selected form; the board marks the strings it hits.
+  const lens = useMemo(
+    () => (sel?.voicing ? brushLens(setup, sel.voicing.frets, root, quality, reach) : null),
+    [setup, sel, root, quality, reach],
+  )
+  const brushMark = useMemo(() => (lens ? { strings: lens.strings } : undefined), [lens])
+  const libraryLenses = useMemo(
+    () => library.map((s) => brushLens(setup, shapeHeld(s), root, quality, reach)),
+    [library, setup, root, quality, reach],
+  )
 
   const shapes = useMemo(
     () => cards.map((c) => (c.voicing ? voicingShape(setup, symbol, c.voicing.frets, droneFits) : null)),
@@ -239,8 +254,9 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
           frets={boardFrets}
           leftHanded={leftHanded}
           {...(focus ? { focus } : {})}
+          {...(brushMark ? { brush: brushMark } : {})}
           onSelect={tap}
-          label={`${title} shapes up the neck${sel?.voicing ? `; selected shape at ${cardPosition(sel)}` : ''}`}
+          label={`${title} shapes up the neck${sel?.voicing ? `; selected shape at ${cardPosition(sel)}` : ''}${lens ? `; the brush hits strings ${lens.strings.join(' and ')}` : ''}`}
         />
       </div>
       <p className={viewStyles.meta} role="status" aria-live="polite">
@@ -250,6 +266,27 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
         Bold: the selected shape. Faint: the same chord elsewhere on the neck. Dashed: where a moved note sat in the major
         shape.
       </p>
+
+      {lens && sel?.voicing && (
+        <>
+          <BrushPanel
+            lens={lens}
+            root={root}
+            quality={quality}
+            where={`${cardName(sel)}, ${cardPosition(sel)}`}
+            reach={reach}
+            onReach={setReach}
+          />
+          <TuningCompare
+            setup={setup}
+            frets={sel.voicing.frets}
+            root={root}
+            quality={quality}
+            droneFits={droneFits}
+            strum={strumStyle}
+          />
+        </>
+      )}
 
       <h2 className={viewStyles.sectionTitle}>Up the neck, from the major shapes</h2>
       <p className={viewStyles.meta}>Ringed: the note that moved, where it lands. Under each name: the major shape it started from.</p>
@@ -325,7 +362,7 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
         <p className={viewStyles.meta}>No library shapes for {title} in {TUNINGS[tuning].name} yet.</p>
       ) : (
         <ul className={viewStyles.shapeGrid} role="list">
-          {library.map((s) => (
+          {library.map((s, i) => (
             <li key={s.id}>
               <button
                 type="button"
@@ -336,6 +373,7 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
                 <ChordDiagram shape={s} size="lg" />
               </button>
               {s.note && <p className={styles.libraryNote}>{s.note}</p>}
+              {libraryLenses[i] && <p className={styles.libraryNote}>{brushNote(libraryLenses[i])}</p>}
             </li>
           ))}
         </ul>
