@@ -1,3 +1,6 @@
 export type * from './types.ts'
 export { METRONOME_BPM } from './types.ts'
 export { createAudioEngine } from './engine.ts'
+export { EAR_LIMITS } from './ear/process.ts'
+export { peaks, type Peaks } from './ear/peaks.ts'
+export { encodeWav } from './ear/wav.ts'
