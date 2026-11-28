@@ -206,6 +206,25 @@ export function takeLoopKey(sourceKey: string, region: LoopRegion | null): strin
   return region ? `${sourceKey}|${region.start.toFixed(2)}-${region.end.toFixed(2)}` : `${sourceKey}|free`
 }
 
+/** The loop keys of every loop (and free takes) of a source, as an inclusive range. */
+export function sourceKeyRange(sourceKey: string): [string, string] {
+  return [`${sourceKey}|`, `${sourceKey}|\uffff`]
+}
+
+/**
+ * Takes on this loop and free takes first (by kind, then number), and takes on other loops of
+ * the source after, grouped by loop in time order.
+ */
+export function splitTakes(takes: readonly TakeMeta[], loopKey: string, freeKey: string): { here: TakeMeta[]; elsewhere: TakeMeta[] } {
+  const here = takes
+    .filter((t) => t.loop === loopKey || t.loop === freeKey)
+    .sort((a, b) => (a.loop === b.loop ? a.n - b.n : a.kind === 'loop' ? -1 : 1))
+  const elsewhere = takes
+    .filter((t) => t.loop !== loopKey && t.loop !== freeKey)
+    .sort((a, b) => (a.region?.start ?? 0) - (b.region?.start ?? 0) || (a.region?.end ?? 0) - (b.region?.end ?? 0) || a.n - b.n)
+  return { here, elsewhere }
+}
+
 /** "…|12.50-20.00#3": the take's id, from its loop and number. */
 export function takeId(loopKey: string, n: number): string {
   return `${loopKey}#${n}`

@@ -5,7 +5,7 @@ import { getEngine } from '../../audio.ts'
 import { useSettings } from '../../settingsStore.ts'
 import { createRecorder } from './recorder.ts'
 import type { CapturedTake, RecorderStatus } from './recorder.ts'
-import { deleteTake, listTakes, loadPcm, saveTake, updateTakeMeta } from './takeStore.ts'
+import { deleteTake, listSourceTakes, listTakes, loadPcm, saveTake, updateTakeMeta } from './takeStore.ts'
 import {
   NUDGE_MS,
   TAKES_PER_LOOP,
@@ -14,6 +14,7 @@ import {
   loopTakeProblem,
   measuredLatencyMs,
   nextTakeNumber,
+  splitTakes,
   takeFileName,
   takeId,
   takeLabel,
@@ -90,18 +91,19 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
   }, [looper])
 
   const refresh = useCallback(async () => {
-    const stored = await listTakes([loopKey, freeKey])
+    const stored = await listSourceTakes(sourceKey)
     const mem = [...unsaved.current.keys()]
     setTakes((prev) => {
-      const extra = prev.filter((t) => mem.includes(t.id) && (t.loop === loopKey || t.loop === freeKey))
+      const extra = prev.filter((t) => mem.includes(t.id) && t.loop.startsWith(`${sourceKey}|`))
       return [...stored.filter((t) => !mem.includes(t.id)), ...extra]
     })
-  }, [loopKey, freeKey])
+  }, [sourceKey])
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
+  const { here, elsewhere } = useMemo(() => splitTakes(takes, loopKey, freeKey), [takes, loopKey, freeKey])
   const selectedMeta = takes.find((t) => t.id === selected) ?? null
 
   const stopPlayback = useCallback(() => {
@@ -367,9 +369,9 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
       )}
       {note && <p className={styles.muted}>{note}</p>}
 
-      {takes.length > 0 && (
+      {here.length > 0 && (
         <ul className={styles.loopList} role="list" aria-label="Takes">
-          {takes.map((t) => (
+          {here.map((t) => (
             <li key={t.id} className={styles.loopItem}>
               <button
                 type="button"
@@ -389,6 +391,34 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
             </li>
           ))}
         </ul>
+      )}
+      {elsewhere.length > 0 && (
+        <>
+          <p className={styles.muted}>Takes on other loops of this recording: pick one to go to its loop.</p>
+          <ul className={styles.loopList} role="list" aria-label="Takes on other loops">
+            {elsewhere.map((t) => (
+              <li key={t.id} className={styles.loopItem}>
+                <button
+                  type="button"
+                  className={styles.chip}
+                  disabled={busy || !t.region}
+                  onClick={() => {
+                    if (!t.region) return
+                    stopPlayback()
+                    looper.setRegion(t.region.start, t.region.end)
+                    setSelected(t.id)
+                  }}
+                >
+                  {t.region ? `${formatTime(t.region.start)}–${formatTime(t.region.end)} · ` : ''}
+                  {takeLabel(t)}
+                </button>
+                <button type="button" className={styles.remove} aria-label={`Delete take ${t.n} on another loop`} onClick={() => setConfirm(t.id)}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {confirm && (
         <p className={styles.confirm} role="alert">

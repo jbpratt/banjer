@@ -17,6 +17,8 @@ import {
   parseTakeMeta,
   passFrames,
   passSeconds,
+  sourceKeyRange,
+  splitTakes,
   takeFileName,
   takeId,
   takeLabel,
@@ -26,7 +28,7 @@ import {
   toInt16,
   wholePasses,
 } from './takes.ts'
-import type { Chunk } from './takes.ts'
+import type { Chunk, TakeMeta } from './takes.ts'
 
 const SR = 48000
 
@@ -122,6 +124,28 @@ describe('take storage keys', () => {
     expect(takeId(loop, 3)).toBe('url:https://x.org/a.mp3|12.50-20.00#3')
     // The same A–B to the centisecond is the same loop.
     expect(takeLoopKey('s', { start: 12.501, end: 19.999 })).toBe(loop.replace('url:https://x.org/a.mp3', 's'))
+  })
+
+  it('finds every loop of a source by key range, and no other source', () => {
+    const [lo, hi] = sourceKeyRange('s')
+    const inside = (k: string) => k >= lo && k <= hi
+    expect(inside(takeLoopKey('s', { start: 1, end: 2 }))).toBe(true)
+    expect(inside(takeLoopKey('s', null))).toBe(true)
+    expect(inside(takeLoopKey('s2', null))).toBe(false)
+    expect(inside(takeLoopKey('r', null))).toBe(false)
+  })
+
+  it('splits takes into this loop (and free) and other loops, in time order', () => {
+    const meta = (loop: string, n: number, region: { start: number; end: number } | null) =>
+      ({ id: takeId(loop, n), loop, n, kind: region ? 'loop' : 'free', region }) as TakeMeta
+    const a = takeLoopKey('s', { start: 1, end: 2 })
+    const b = takeLoopKey('s', { start: 5, end: 6 })
+    const c = takeLoopKey('s', { start: 3, end: 4 })
+    const free = takeLoopKey('s', null)
+    const all = [meta(free, 1, null), meta(b, 1, { start: 5, end: 6 }), meta(a, 2, { start: 1, end: 2 }), meta(c, 1, { start: 3, end: 4 }), meta(a, 1, { start: 1, end: 2 })]
+    const { here, elsewhere } = splitTakes(all, a, free)
+    expect(here.map((t) => t.id)).toEqual([takeId(a, 1), takeId(a, 2), takeId(free, 1)])
+    expect(elsewhere.map((t) => t.loop)).toEqual([c, b])
   })
 
   it('numbers takes from 1, reusing gaps', () => {

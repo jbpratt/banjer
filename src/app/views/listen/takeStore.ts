@@ -1,7 +1,7 @@
 // Takes in IndexedDB: metadata (small, listed per loop) and 16-bit PCM (loaded to play), in
 // two stores so listing never reads audio. Every call fails soft: no IndexedDB, a private
 // window, or eviction just means no saved takes.
-import { parseTakeMeta } from './takes.ts'
+import { parseTakeMeta, sourceKeyRange } from './takes.ts'
 import type { TakeMeta } from './takes.ts'
 
 const DB = 'banjer-takes'
@@ -62,6 +62,23 @@ export async function listTakes(loops: readonly string[]): Promise<TakeMeta[]> {
       .map(parseTakeMeta)
       .filter((t): t is TakeMeta => t !== null)
       .sort((a, b) => (a.loop === b.loop ? a.n - b.n : a.kind === 'loop' ? -1 : 1))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Every take of a source, over any loop: loops are keyed "<source>|<A–B>", so moving A or B
+ * leaves earlier takes under a key of their own, and this is how they stay findable.
+ */
+export async function listSourceTakes(sourceKey: string): Promise<TakeMeta[]> {
+  const db = await open()
+  if (!db) return []
+  try {
+    const [lo, hi] = sourceKeyRange(sourceKey)
+    const index = db.transaction(META, 'readonly').objectStore(META).index('loop')
+    const got = await result(index.getAll(IDBKeyRange.bound(lo, hi)))
+    return (got ?? []).map(parseTakeMeta).filter((t): t is TakeMeta => t !== null)
   } catch {
     return []
   }
