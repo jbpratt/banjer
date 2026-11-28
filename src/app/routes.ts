@@ -7,6 +7,10 @@ import { parseCapo } from './settings.ts'
 export type ExploreMode = 'chords' | 'keys' | 'scales'
 const EXPLORE_MODES: readonly ExploreMode[] = ['chords', 'keys', 'scales']
 
+/** Tune's sub-views; the tuner is the default and is never written. */
+export type TuneMode = 'tuner' | 'notes' | 'echo'
+const TUNE_MODES: readonly TuneMode[] = ['tuner', 'notes', 'echo']
+
 export type Route =
   /**
    * `subject`: a chord symbol in chords mode ('D7'), a key in keys mode ('G'). `keyMode`: the
@@ -15,6 +19,8 @@ export type Route =
   | { view: 'explore'; mode?: ExploreMode; subject?: string; keyMode?: ModeId; setup?: RouteSetup }
   /** `query`: everything after `#/listen?`, parsed by the Listen view (`src`, `a`, `b`, …). */
   | { view: 'listen'; query?: string }
+  /** The tuner and the mic drills: `#/tune`, `#/tune/notes`, `#/tune/echo`. */
+  | { view: 'tune'; mode?: TuneMode }
   | { view: 'settings' }
   | { view: 'gallery' }
 
@@ -56,6 +62,10 @@ export function parseRoute(hash: string): Route {
       return { view: 'settings' }
     case 'gallery':
       return { view: 'gallery' }
+    case 'tune': {
+      const mode = TUNE_MODES.find((m) => m !== 'tuner' && m === a)
+      return mode ? { view: 'tune', mode } : { view: 'tune' }
+    }
     case 'listen': {
       // The whole rest: a link's audio URL may carry its own '?'.
       const q = hash.indexOf('?')
@@ -86,6 +96,8 @@ export function formatRoute(r: Route): string {
       return '#/settings'
     case 'gallery':
       return '#gallery'
+    case 'tune':
+      return r.mode && r.mode !== 'tuner' ? `#/tune/${r.mode}` : '#/tune'
     case 'listen':
       return r.query ? `#/listen?${r.query}` : '#/listen'
     case 'explore':
