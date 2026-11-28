@@ -3,6 +3,9 @@
 // platform has them, inline otherwise (Node tests, or a worker that failed).
 import type { Midi } from '../domain/types.ts'
 import { renderPluck } from './dsp.ts'
+import { createDrone } from './ear/drone.ts'
+import { createLooper } from './ear/looper.ts'
+import { createLoopWorker, inlineRenderer, type LoopRenderer } from './ear/render.ts'
 import { createMetronome } from './metronome.ts'
 import { BACKGROUND, createWorkerRenderer, type PluckRenderer } from './render.ts'
 import { TONE, type Variant } from './tone.ts'
@@ -28,6 +31,8 @@ const STALL_MS = 250
 export interface EngineOptions {
   /** Off-thread renderer; null renders inline. Default: a worker pool where Worker exists. */
   renderer?: PluckRenderer | null
+  /** Looper renderer; null renders inline. Default: one worker, spawned on first use, where Worker exists. */
+  loopRenderer?: LoopRenderer | null
 }
 
 interface Strum {
@@ -289,6 +294,21 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
     return { ctx: g.ctx, destination: g.mix }
   })
 
+  /** The drone and loopers get their own buses into the mix too: they're backdrops, not auditions. */
+  const mixGraph = () => {
+    const g = ensureGraph()
+    return { ctx: g.ctx, destination: g.mix }
+  }
+  const drone = createDrone(mixGraph)
+  let loopRenderer: LoopRenderer | undefined
+  const loops = () =>
+    (loopRenderer ??=
+      opts.loopRenderer !== undefined
+        ? (opts.loopRenderer ?? inlineRenderer)
+        : typeof Worker === 'function'
+          ? createLoopWorker()
+          : inlineRenderer)
+
   return {
     async unlock() {
       const g = ensureGraph()
@@ -334,5 +354,7 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
     },
 
     metronome,
+    drone,
+    createLooper: () => createLooper(mixGraph, { renderer: loops() }),
   }
 }

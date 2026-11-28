@@ -31,6 +31,107 @@ export interface AudioEngine {
   setVolume(volume: number): void
   /** The click track. Shares this engine's context and volume; stop() doesn't silence it. */
   readonly metronome: Metronome
+  /**
+   * A sustained drone to play against. Shares this engine's context and volume; like the
+   * metronome it is a backdrop, so stop() doesn't silence it.
+   */
+  readonly drone: Drone
+  /**
+   * A new slow-down looper for a recording. Shares this engine's context, volume and render
+   * worker; stop() doesn't silence it (it's the tune you're learning, not an audition). Call
+   * dispose() when done with it.
+   */
+  createLooper(): Looper
+}
+
+export interface Drone {
+  /**
+   * Sound these pitches (deduplicated; usually a root, or root and 5th), fading in. If already
+   * running, crossfades to them. An empty list stops. Call from a gesture.
+   */
+  start(midis: readonly Midi[]): void
+  /** Crossfade to these pitches while running; while stopped, only remembers them. */
+  setMidis(midis: readonly Midi[]): void
+  /** Fade out. */
+  stop(): void
+  isRunning(): boolean
+  /** The current (or remembered) pitches, sorted. */
+  midis(): readonly Midi[]
+  /** Drone level under the master volume, 0–1. Default 1. */
+  setLevel(level: number): void
+}
+
+/** A loop region, in seconds of the source recording. */
+export interface LoopRegion {
+  start: number
+  end: number
+}
+
+export interface LooperState {
+  /** 'loading' while decoding; 'error' if the last load failed (see `error`). */
+  status: 'empty' | 'loading' | 'ready' | 'error'
+  error: string | null
+  /** Rendering a new speed/pitch/region. Playback keeps the previous render meanwhile. */
+  rendering: boolean
+  /** play() was called and stop() wasn't. Sound starts once the first render lands. */
+  playing: boolean
+  /** Source length, seconds. 0 when empty. */
+  duration: number
+  region: LoopRegion
+  speed: number
+  semitones: number
+  cents: number
+}
+
+/**
+ * Slow-down looper: plays a region of a recording on a seamless loop, at a speed from
+ * EAR_LIMITS.speed (pitch kept) and transposed by semitones and cents. Each change renders
+ * the region off the main thread; the old render keeps playing until the new one is ready,
+ * then they crossfade on the audio clock: at the same spot in the tune when the playhead is
+ * inside the new region, else at the end of the current loop. Only the region is rendered,
+ * at most EAR_LIMITS.maxRegion seconds of it.
+ */
+export interface Looper {
+  /**
+   * Decode a file (anything the browser's decodeAudioData takes; the buffer is detached),
+   * downmix to mono, and loop the whole of it (up to maxRegion). Resolves with its duration
+   * in seconds; rejects (and sets status 'error') if it can't be decoded. Stops playback.
+   */
+  load(data: ArrayBuffer): Promise<number>
+  /**
+   * Use mono samples already in hand, e.g. a recorded take. Kept by reference: don't change
+   * them afterwards. Resampled if not at the context's rate. Returns the duration, seconds.
+   */
+  loadSamples(samples: Float32Array, sampleRate: number): number
+  /** Loop [start, end), seconds; clamped to the source, at least 50 ms and at most maxRegion. */
+  setRegion(start: number, end: number): void
+  /** Clamped to EAR_LIMITS.speed. */
+  setSpeed(speed: number): void
+  /** Clamped to EAR_LIMITS.semitones. */
+  setSemitones(semitones: number): void
+  /** Clamped to EAR_LIMITS.cents. */
+  setCents(cents: number): void
+  /** Start looping from the region's start. Call from a gesture. */
+  play(): void
+  /** Fade out and stop. */
+  stop(): void
+  /**
+   * Where the loop is in the source, seconds, as heard (output latency included); null when
+   * not sounding. Cheap: call it every animation frame for a playhead.
+   */
+  position(): number | null
+  /** The current state. The same object until something changes (useSyncExternalStore-safe). */
+  state(): LooperState
+  /** Called after every state change. Returns an unsubscriber. */
+  subscribe(fn: () => void): () => void
+  /** The mono source, for drawing (see `peaks`). Don't mutate it. Null when empty. */
+  samples(): Float32Array | null
+  /** Sample rate of samples(). */
+  sampleRate(): number
+  /** Looper level under the master volume, 0–1. Default 1. */
+  setLevel(level: number): void
+  /** Stop, drop the audio, and disconnect. The looper is unusable afterwards. */
+  dispose(): void
 }
 
 export interface MetronomeConfig {
