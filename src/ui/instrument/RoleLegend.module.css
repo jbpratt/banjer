@@ -42,3 +42,9 @@
   stroke-width: 2px;
   stroke-linecap: round;
 }
+
+.chime {
+  fill: none;
+  stroke: var(--role-chime-ink);
+  stroke-width: 2px;
+}

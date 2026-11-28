@@ -10,6 +10,7 @@
 .melody { --m-fill: var(--role-melody); }
 .thumb { --m-fill: var(--role-thumb); }
 .muted { --m-fill: var(--role-muted); }
+.chime { --m-fill: var(--role-chime); }
 
 .shape {
   fill: var(--m-fill);
@@ -34,6 +35,17 @@
 
 .scale .label {
   fill: var(--fb-ghost-ink);
+}
+
+/* Chime: hollow hexagon on a wood mask, light ink. */
+.chime .shape {
+  fill: var(--fb-wood);
+  stroke: var(--role-chime);
+  stroke-width: 2.5px;
+}
+
+.chime .label {
+  fill: var(--role-chime);
 }
 
 /* Muted: × with a dark back-stroke. */

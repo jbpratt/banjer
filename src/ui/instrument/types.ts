@@ -8,8 +8,9 @@ import type { ChordShape, Finger, Position, Setup, StringNum } from '../../domai
  * - melody: a single highlighted note (e.g. a selected position)
  * - thumb: the 5th-string drone / thumb note
  * - muted: a string that should not sound
+ * - chime: a natural harmonic, drawn over the fret wire where the string is touched
  */
-export type MarkerRole = 'root' | 'chord' | 'scale' | 'melody' | 'thumb' | 'muted'
+export type MarkerRole = 'root' | 'chord' | 'scale' | 'melody' | 'thumb' | 'muted' | 'chime'
 
 /**
  * - active: sounding now
@@ -42,6 +43,19 @@ export interface FretMarker {
    * position", "moved from here". Defaults: active "sounding", next "upcoming", dim "context".
    */
   stateText?: string
+  /**
+   * The pitch it sounds, when that isn't the fretted note at `pos` (a chime rings its
+   * harmonic; may be fractional). Used for its spoken octave.
+   */
+  midi?: number
+}
+
+/** The clawhammer brush, drawn in the strike zone: which strings the nail hits, and the thumb. */
+export interface BrushHighlight {
+  /** Brushed strings, e.g. [1, 2]. */
+  strings: readonly StringNum[]
+  /** The thumb drops on the 5th string too. Default true. */
+  thumb?: boolean
 }
 
 export interface FretboardProps {
@@ -64,6 +78,13 @@ export interface FretboardProps {
   focus?: readonly [number, number]
   /** Called when a position is clicked or tapped, e.g. to audition the note. */
   onSelect?: (pos: Position) => void
+  /**
+   * Called when a chime marker (over a fret wire) is clicked or tapped. Chimes are pointer
+   * targets only (tabIndex −1), so give keyboard users another way to play them.
+   */
+  onSelectChime?: (marker: FretMarker) => void
+  /** Mark the strings a clawhammer brush hits (and the thumb) in the strike zone. */
+  brush?: BrushHighlight
   /** Accessible description of what is shown, e.g. "G major scale, frets 0 to 7". */
   label: string
   className?: string

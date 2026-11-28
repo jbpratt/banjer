@@ -1,8 +1,8 @@
-import { diamondPoints, roundedPolygonPath, trianglePoints } from './fretboardGeometry.ts'
+import { diamondPoints, hexagonPoints, roundedPolygonPath, trianglePoints } from './fretboardGeometry.ts'
 import type { MarkerRole } from './types.ts'
 import styles from './RoleLegend.module.css'
 
-const ORDER: readonly MarkerRole[] = ['root', 'chord', 'scale', 'melody', 'thumb', 'muted']
+const ORDER: readonly MarkerRole[] = ['root', 'chord', 'scale', 'melody', 'thumb', 'chime', 'muted']
 
 /** 14 px role swatch, drawn on a page surface. */
 export function RoleSwatch({ role }: { role: MarkerRole }) {
@@ -26,6 +26,9 @@ export function RoleSwatch({ role }: { role: MarkerRole }) {
       break
     case 'muted':
       shape = <path d="M-4 -4 L4 4 M4 -4 L-4 4" />
+      break
+    case 'chime':
+      shape = <path d={roundedPolygonPath(hexagonPoints(5), 0.5)} />
       break
   }
   return (

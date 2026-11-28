@@ -50,6 +50,7 @@
   --role-melody: #e69f00;   /* amber     · diamond  (= --color-accent) */
   --role-thumb: #cc79a7;    /* heather   · triangle */
   --role-muted: #c9bfb1;    /* bone grey · cross    */
+  --role-chime: #f0e442;    /* yellow    · hexagon (natural harmonic, over the wire) */
   --role-on: #1a120d;       /* label text on any role fill */
 
   /* Role colors for strokes/text on page surfaces (chord diagrams, legends). */
@@ -59,6 +60,7 @@
   --role-melody-ink: light-dark(#8f5600, #e69f00);
   --role-thumb-ink: light-dark(#9a4174, #cc79a7);
   --role-muted-ink: light-dark(#66564a, #b9aa97);
+  --role-chime-ink: light-dark(#6f6500, #f0e442);
 
   /* Outline that gives a role fill its edge on a page surface. */
   --marker-outline: var(--color-ink);
