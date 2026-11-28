@@ -175,6 +175,19 @@ describe('capo, spike, fifth string', () => {
     expect(spikeGeometry(g, { tuning: 'open-g', capo: 0, fifthRaise: 3 })?.fret).toBe(8)
   })
 
+  it('keeps a retuned 5th string at its own nut, with no spike', () => {
+    const retuned: Setup = { tuning: 'open-g', capo: 3, fifthRaise: 0, fifthTune: -2 }
+    expect(spikeGeometry(g, retuned)).toBeNull()
+    expect(markerPoint(g, retuned, { string: 5, fret: 0 })?.x).toBeCloseTo(cellCenterX(g, 5))
+    expect(hitTargets(g, retuned).filter((t) => t.pos.string === 5).map((t) => t.pos.fret)).toEqual([0, 6, 7, 8, 9, 10, 11, 12])
+  })
+
+  it('draws no spike where a capo at 6+ clamps the 5th string', () => {
+    const c7: Setup = { tuning: 'open-g', capo: 7, fifthRaise: 0 }
+    expect(spikeGeometry(g, c7)).toBeNull()
+    expect(hitTargets(g, c7).filter((t) => t.pos.string === 5).map((t) => t.pos.fret)).toEqual([0, 8, 9, 10, 11, 12])
+  })
+
   it('puts the 5th-string pip at fret 5 and the peg below the board', () => {
     const f = fifthStringGeometry(g)
     expect(f.pip?.x).toBeCloseTo(fretWireX(g, 5))

@@ -28,7 +28,9 @@ describe('setupsFor A', () => {
       expect(pitchClass(pcOf(j.shapeKey) + j.setup.capo)).toBe(pcOf('A'))
       expect(['1', '5']).toContain(j.fifth.degree)
       expect(openMidi(j.setup, 5)).toBe(j.fifth.midi)
-      expect(j.fifth.midi).toBe(TUNINGS[j.setup.tuning].strings[4] + j.fifth.semitones)
+      // A capo at 6+ clamps the open or retuned 5th string; a spike sits above it.
+      const clamp = j.fifth.method === 'spike' ? 0 : Math.max(0, j.setup.capo - 5)
+      expect(j.fifth.midi).toBe(TUNINGS[j.setup.tuning].strings[4] + clamp + j.fifth.semitones)
     }
   })
 
@@ -49,8 +51,20 @@ describe('setupsFor A', () => {
     expect(setupsFor('A', 'dorian').map((s) => s.setup.tuning)).toEqual(['sawmill'])
   })
 
-  test('open G in D shapes capo 7 also reaches A', () => {
-    expect(find('open-g', 7)?.shapeKey).toBe('D')
+  test('open G in D shapes capo 7 also reaches A, the 5th clamped by the capo', () => {
+    const j = find('open-g', 7)!
+    expect(j.shapeKey).toBe('D')
+    expect(brief(j)).toEqual(['open-g', 7, 'open', 0, 'A4', '1'])
+    expect(describeSetup(j)).toBe('Open G, capo 7, 5th string under the capo (A4)')
+    // Spikes at or below the capo do nothing; none are offered.
+    for (const f of [j.fifth, ...j.alternatives]) if (f.spikeFret !== undefined) expect(f.spikeFret).toBeGreaterThan(7)
+  })
+
+  test('a retune is a retune, not a spike', () => {
+    const j = setupsFor('Bb').find((s) => s.setup.tuning === 'open-g' && s.setup.capo === 3)!
+    expect(brief(j)).toEqual(['open-g', 3, 'retune', -2, 'F4', '5'])
+    expect(j.setup).toEqual({ tuning: 'open-g', capo: 3, fifthRaise: 0, fifthTune: -2 })
+    expect(describeSetup(j)).toBe('Open G, capo 3, 5th string tuned down 2 to F4')
   })
 
   test('sorted by capo', () => {

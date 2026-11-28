@@ -9,7 +9,7 @@ import {
   FRET_COUNT,
   INLAYS,
   STRINGS,
-  fifthRaise,
+  fifthNut,
   fretX,
   neckFret,
 } from '../../theory/index.ts'
@@ -333,9 +333,9 @@ export interface SpikeGeometry {
 }
 
 export function spikeGeometry(g: BoardGeometry, setup: Setup): SpikeGeometry | null {
-  const r = fifthRaise(setup)
-  const k = FIFTH_STRING_START + r
-  if (r <= 0 || !cellVisible(g, k)) return null
+  // Drawn only for a real spike: not the bare nut, and not a capo at 6+ that clamps the string.
+  const k = fifthNut(setup)
+  if (k <= FIFTH_STRING_START || k === setup.capo || !cellVisible(g, k)) return null
   const { layout } = g
   const y5 = stringY(layout, 5)
   const x = fretWireX(g, k) - 0.25 * cellWidth(g, k)
@@ -382,7 +382,7 @@ export function hitTargets(g: BoardGeometry, setup: Setup): HitTarget[] {
   const out: HitTarget[] = []
   const h = g.layout.s
   for (const string of STRINGS) {
-    const first = string === 5 ? FIFTH_STRING_START + fifthRaise(setup) : setup.capo
+    const first = string === 5 ? fifthNut(setup) : setup.capo
     for (let neck = first; neck <= g.hi; neck++) {
       const fret = neck === first ? 0 : string === 5 ? neck : neck - setup.capo
       const pos: Position = { string, fret }

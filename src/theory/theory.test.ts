@@ -3,6 +3,9 @@ import type { ChordShape, Setup } from '../domain/types.ts'
 import {
   chordNotes,
   enharmonicTwin,
+  fifthNut,
+  openMidi,
+  positionsWhere,
   rootChoices,
   scalePitchClasses,
   stepSizes,
@@ -138,6 +141,54 @@ describe('neck', () => {
     expect(isValidPosition(openG, { string: 1, fret: 23 })).toBe(false)
     expect(isValidPosition(capo2, { string: 1, fret: 21 })).toBe(false)
     expect(isValidPosition(openG, { string: 1, fret: 1.5 })).toBe(false)
+  })
+
+  it('retunes the 5th string without moving its nut', () => {
+    // Open G capo 3, 5th tuned down 2 to F4.
+    const bb: Setup = { tuning: 'open-g', capo: 3, fifthRaise: 0, fifthTune: -2 }
+    expect(fifthNut(bb)).toBe(5)
+    expect(neckFret(bb, { string: 5, fret: 0 })).toBe(5)
+    expect(openMidi(bb, 5)).toBe(parseNote('F4'))
+    expect(soundingMidi(bb, { string: 5, fret: 6 })).toBe(parseNote('F#4'))
+    expect(isValidPosition(bb, { string: 5, fret: 6 })).toBe(true)
+    const fifthFrets = positionsWhere(bb, [0, 22], () => true).filter((p) => p.string === 5).map((p) => p.fret)
+    expect(fifthFrets[0]).toBe(0)
+    expect(fifthFrets[1]).toBe(6)
+    expect(fifthFrets).not.toContain(4)
+    expect(fifthFrets).not.toContain(5)
+    // Double D capo 1, 5th tuned up 1 (A4 → B♭4).
+    const eb: Setup = { tuning: 'double-d', capo: 1, fifthRaise: 0, fifthTune: 1 }
+    expect(openMidi(eb, 5)).toBe(parseNote('Bb4'))
+    expect(isValidPosition(eb, { string: 5, fret: 6 })).toBe(true)
+    expect(soundingMidi(eb, { string: 5, fret: 7 })).toBe(parseNote('C5'))
+  })
+
+  it('a spike moves the nut and leaves fretted notes alone', () => {
+    const spiked: Setup = { tuning: 'open-g', capo: 0, fifthRaise: 2 }
+    expect(fifthNut(spiked)).toBe(7)
+    expect(openMidi(spiked, 5)).toBe(parseNote('A4'))
+    expect(soundingMidi(spiked, { string: 5, fret: 9 })).toBe(parseNote('B4'))
+    expect(isValidPosition(spiked, { string: 5, fret: 7 })).toBe(false)
+    expect(isValidPosition(spiked, { string: 5, fret: 8 })).toBe(true)
+    // Spike and retune together: spiked at 7, tuned down 1.
+    const both: Setup = { ...spiked, fifthTune: -1 }
+    expect(openMidi(both, 5)).toBe(parseNote('Ab4'))
+    expect(soundingMidi(both, { string: 5, fret: 9 })).toBe(parseNote('Bb4'))
+  })
+
+  it('a capo at 6 or higher clamps the 5th string too', () => {
+    const c7: Setup = { tuning: 'open-g', capo: 7, fifthRaise: 0 }
+    expect(fifthNut(c7)).toBe(7)
+    expect(openMidi(c7, 5)).toBe(parseNote('A4'))
+    expect(isValidPosition(c7, { string: 5, fret: 6 })).toBe(false)
+    expect(isValidPosition(c7, { string: 5, fret: 7 })).toBe(false)
+    expect(soundingMidi(c7, { string: 5, fret: 8 })).toBe(parseNote('Bb4'))
+    // A spike above the capo still counts; capo 5 doesn't reach the 5th string.
+    expect(fifthNut({ ...c7, fifthRaise: 4 })).toBe(9)
+    expect(fifthNut({ tuning: 'open-g', capo: 7 })).toBe(12)
+    expect(fifthNut({ tuning: 'open-g', capo: 5, fifthRaise: 0 })).toBe(5)
+    // Retuned under a capo at 6: the clamp and the retune add.
+    expect(openMidi({ tuning: 'open-g', capo: 6, fifthRaise: 0, fifthTune: -1 }, 5)).toBe(parseNote('G4'))
   })
 
   it('finds every place to play a pitch', () => {
