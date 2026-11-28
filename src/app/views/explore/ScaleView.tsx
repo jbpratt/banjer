@@ -8,6 +8,7 @@ import { ChoiceChips } from '../../../ui/controls/Chips.tsx'
 import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { Segmented } from '../../../ui/controls/Segmented.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
+import type { SetupDisclosure } from '../../../ui/controls/Toolbar.tsx'
 import { Fretboard, PitchRing } from '../../../ui/instrument/index.ts'
 import { getEngine } from '../../audio.ts'
 import { rememberScales, scalesState } from '../../exploreMemory.ts'
@@ -26,6 +27,8 @@ interface Props {
   leftHanded: boolean
   /** Explore's shared board setup (tuning, capo, labels), first in the toolbar's setup row. */
   controls: ReactNode
+  /** The setup row's summary and open state. */
+  disclosure?: SetupDisclosure
 }
 
 const SHOW_OPTIONS = [
@@ -69,7 +72,7 @@ const QUALITY_CHIPS = qualityGroups(Object.keys(CHORD_QUALITIES)).map((g) => ({
 }))
 
 /** Any scale or chord's tones across a fret range, with capo. */
-export function ScaleView({ setup, labels, leftHanded, controls }: Props) {
+export function ScaleView({ setup, labels, leftHanded, controls, disclosure }: Props) {
   // Kept across leaving Scales and reloads (Scales has no route of its own).
   const [state, setState] = useState(scalesState)
   const { what, root, scale, quality } = state
@@ -141,6 +144,7 @@ export function ScaleView({ setup, labels, leftHanded, controls }: Props) {
   return (
     <>
       <Toolbar
+        disclosure={disclosure}
         subject={<RootPicker legend="Root" value={root} onChange={(r: SpelledNote) => set({ root: r })} />}
         detail={
           <>

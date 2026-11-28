@@ -154,6 +154,18 @@ export function tunedFifthLabel(setup: Setup, key: SpelledNote): string {
   return setup.capo > FIFTH_STRING_START ? `Under the capo (${name})` : `Open (${name})`
 }
 
+/**
+ * The board setup at a glance, for the collapsed setup row: "Open G · capo 2 · 5th A ·
+ * Degrees · Down". The 5th string is named when it isn't plain open (a capo, or tuned).
+ */
+export function setupSummary(setup: Setup, key: SpelledNote, opts: { fifth: boolean; labels: string; strum?: string }): string {
+  const parts = [TUNINGS[setup.tuning].name, setup.capo ? `capo ${setup.capo}` : 'no capo']
+  if (opts.fifth) parts.push(`5th ${prettyNote(spell(pitchClass(openMidi(setup, 5)), key))}`)
+  parts.push(opts.labels)
+  if (opts.strum) parts.push(opts.strum)
+  return parts.join(' · ')
+}
+
 /** The key's major chords among I, IV, V and ♭VII, for the barre list: I IV V in major, I IV ♭VII in mixolydian. */
 export function barreChords(info: ModeKeyInfo): ModeChord[] {
   return [0, 3, 4, 6].map((i) => info.chords[i]!).filter((c) => c.triad === '')
