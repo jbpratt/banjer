@@ -1,3 +1,6 @@
 export type * from './types.ts'
 export { METRONOME_BPM } from './types.ts'
 export { createAudioEngine } from './engine.ts'
+export { CHORD_WINDOW, scoreChord } from './listen/chord.ts'
+export { estimateLatency } from './listen/latency.ts'
+export { hzToMidi } from './listen/pitch.ts'

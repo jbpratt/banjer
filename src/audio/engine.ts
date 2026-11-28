@@ -3,6 +3,7 @@
 // platform has them, inline otherwise (Node tests, or a worker that failed).
 import type { Midi } from '../domain/types.ts'
 import { renderPluck } from './dsp.ts'
+import { createMic } from './listen/mic.ts'
 import { createMetronome } from './metronome.ts'
 import { BACKGROUND, createWorkerRenderer, type PluckRenderer } from './render.ts'
 import { TONE, type Variant } from './tone.ts'
@@ -334,5 +335,7 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
     },
 
     metronome,
+
+    mic: createMic(() => ensureGraph().ctx, metronome),
   }
 }
