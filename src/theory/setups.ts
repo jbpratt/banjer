@@ -4,7 +4,7 @@
  * the 5th string has to be brought along separately, by spike or retune.
  */
 import type { Midi, Setup, TuningId } from '../domain/types.ts'
-import { openMidi } from './neck.ts'
+import { fifthNut, openMidi } from './neck.ts'
 import { DEFAULT_ROOTS, accidentalCount, noteName, pcOf, pitchClass, plainNames, prettyNote } from './pitch.ts'
 import type { SpelledNote } from './pitch.ts'
 import { scaleNotes } from './scales.ts'
@@ -63,7 +63,10 @@ export interface FifthHandling {
   method: FifthMethod
   /** Neck fret of the railroad spike, for 'spike': 7, 9 or 10. */
   spikeFret?: number
-  /** Semitones from the tuning's 5th string: + up, − down. This is `Setup.fifthRaise`. */
+  /**
+   * The spike's or retune's semitones (`Setup.fifthRaise` or `Setup.fifthTune`): + up, − down;
+   * 0 for open. A capo at 6+ clamps the 5th string on top of this (`midi` includes it).
+   */
   semitones: number
   /** Sounding pitch of the open 5th string. */
   midi: Midi
@@ -74,7 +77,7 @@ export interface FifthHandling {
 }
 
 export interface JamSetup {
-  /** Tuning, capo, and an explicit `fifthRaise` (0 for an open 5th under a capo). */
+  /** Tuning, capo, an explicit `fifthRaise` (the spike, 0 if none) and, for a retune, `fifthTune`. */
   setup: Setup
   shapeKey: SpelledNote
   /** The sounding key, spelled as asked. */
@@ -98,7 +101,8 @@ const METHOD_RANK: Readonly<Record<FifthMethod, number>> = { open: 0, spike: 1, 
  * 5th string handled so it drones on 1 or 5 of the key. An open 5th that is already a
  * chord tone of I (open D's F♯ in D) is kept. Retunes stay within up 2 / down 3 semitones.
  * With `mode`, only tunings that suit it. Sorted by capo (none first), then the 5th string
- * (open before spike before retune), then tuning.
+ * (open before spike before retune), then tuning. A capo at 6 or 7 clamps the 5th string
+ * too: open, it sounds from the capo, and only a spike above the capo changes that.
  */
 export function setupsFor(key: SpelledNote, mode?: ModeId): JamSetup[] {
   const out: { j: JamSetup; rank: number[] }[] = []
@@ -107,24 +111,27 @@ export function setupsFor(key: SpelledNote, mode?: ModeId): JamSetup[] {
     const minor = MODES[mode ?? tk.modes[0]!].minor
     for (let capo = 0; capo <= MAX_CAPO; capo++) {
       if (pitchClass(pcOf(tk.shapeKey) + capo) !== pcOf(key)) continue
-      const options: FifthHandling[] = []
+      const options: { f: FifthHandling; setup: Setup }[] = []
       const consider = (method: FifthMethod, semitones: number, spikeFret?: number) => {
-        const setup: Setup = { tuning: tk.tuning, capo, fifthRaise: semitones }
+        const setup: Setup = { tuning: tk.tuning, capo, fifthRaise: method === 'spike' ? semitones : 0 }
+        if (method === 'retune') setup.fifthTune = semitones
+        if (spikeFret !== undefined && spikeFret <= fifthNut({ ...setup, fifthRaise: 0 })) return
         const d = droneInterval(setup, key, minor ? 'm' : '')
         const fits = d.degree === '1' || d.degree === '5' || (method === 'open' && d.role === 'chord')
         if (!fits) return
         const midi = openMidi(setup, 5)
-        options.push({ method, ...(spikeFret ? { spikeFret } : {}), semitones, midi, name: noteName(midi, key, minor), degree: d.degree })
+        options.push({ f: { method, ...(spikeFret ? { spikeFret } : {}), semitones, midi, name: noteName(midi, key, minor), degree: d.degree }, setup })
       }
       consider('open', 0)
       for (const [fret, raise] of SPIKES) consider('spike', raise, fret)
       for (const r of RETUNES) consider('retune', r)
       if (options.length === 0) continue
       const rank = (f: FifthHandling) => [f.degree === '1' || f.degree === '5' ? 0 : 1, METHOD_RANK[f.method], Math.abs(f.semitones)]
-      options.sort((a, b) => cmp(rank(a), rank(b)))
-      const [fifth, ...alternatives] = options as [FifthHandling, ...FifthHandling[]]
+      options.sort((a, b) => cmp(rank(a.f), rank(b.f)))
+      const [best, ...rest] = options as [(typeof options)[number], ...typeof options]
+      const fifth = best.f
       out.push({
-        j: { setup: { tuning: tk.tuning, capo, fifthRaise: fifth.semitones }, shapeKey: tk.shapeKey, key, modes: tk.modes, fifth, alternatives },
+        j: { setup: best.setup, shapeKey: tk.shapeKey, key, modes: tk.modes, fifth, alternatives: rest.map((o) => o.f) },
         rank: [capo, METHOD_RANK[fifth.method], ti],
       })
     }
@@ -142,6 +149,7 @@ export function describeSetup(j: JamSetup): string {
   const parts = [TUNINGS[j.setup.tuning].name, j.setup.capo ? `capo ${j.setup.capo}` : 'no capo']
   const f = j.fifth
   if (f.method === 'spike') parts.push(`5th string spiked at ${f.spikeFret} (${prettyNote(f.name)})`)
-  else if (f.method === 'retune') parts.push(`5th string ${f.semitones > 0 ? 'up' : 'down'} ${Math.abs(f.semitones)} to ${prettyNote(f.name)}`)
+  else if (f.method === 'retune') parts.push(`5th string tuned ${f.semitones > 0 ? 'up' : 'down'} ${Math.abs(f.semitones)} to ${prettyNote(f.name)}`)
+  else if (j.setup.capo > 5) parts.push(`5th string under the capo (${prettyNote(f.name)})`)
   return parts.join(', ')
 }

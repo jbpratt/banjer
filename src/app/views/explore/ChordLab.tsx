@@ -8,7 +8,9 @@ import {
   QUALITY_RULES,
   TUNINGS,
   droneDegree,
+  fifthNut,
   fifthRaise,
+  fifthTune,
   keysContaining,
   openMidi,
   pitchClass,
@@ -97,7 +99,7 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
   const cards = useMemo(() => labCards(setup, root, quality), [setup, root, quality])
   // A new chord or setup keeps the hand where it was (`keepCard`). Moved during render, so
   // the old selection never paints against the new cards.
-  const chordKey = `${tuning}|${setup.capo}|${fifthRaise(setup)}|${root}|${quality}`
+  const chordKey = `${tuning}|${setup.capo}|${fifthRaise(setup)}|${fifthTune(setup)}|${root}|${quality}`
   const pick = (index: number): Picked => ({ key: chordKey, index, form: cards[index]?.form ?? null })
   const [picked, setPicked] = useState<Picked>(() => pick(keepCard(null, cards)))
   let selected = picked.index
@@ -181,8 +183,11 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
 
   // Named as the open string, not as a chord tone: D♭dim7's drone is G, not A𝄫.
   const droneNote = prettyNote(spell(pitchClass(openMidi(setup, 5))))
-  const raise = fifthRaise(setup)
-  const droneWhere = raise > 0 ? `, spiked at fret ${FIFTH_STRING_START + raise}` : setup.capo > 0 ? ', open' : ''
+  const nut = fifthNut(setup)
+  const droneWhere =
+    nut <= FIFTH_STRING_START ? (setup.capo > 0 || fifthTune(setup) ? ', open' : '')
+    : nut === setup.capo ? ', under the capo'
+    : `, spiked at fret ${nut}`
 
   return (
     <>

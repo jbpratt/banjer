@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Setup } from '../../../domain/types.ts'
-import { modeKey, setupsFor } from '../../../theory/index.ts'
+import { modeKey, openMidi, setupsFor, soundingMidi } from '../../../theory/index.ts'
 import type { JamSetup, SpelledNote } from '../../../theory/index.ts'
 import { formatRoute, parseRoute } from '../../routes.ts'
-import { exploreSetup, parseSettings } from '../../settings.ts'
+import { DEFAULT_SETTINGS, exploreSetup, parseSettings } from '../../settings.ts'
 import { exploreTitle, keyChordText, keyMarkers, keyRing, keyTapText } from './lab.ts'
 import {
   barreChords,
@@ -142,31 +142,47 @@ describe('jam-key finder', () => {
 
   it('maps a jam setup onto settings and back to the same sound', () => {
     const a = find('A', 'major', (j) => j.setup.tuning === 'open-g' && j.setup.capo === 2)
-    expect(jamSettings(a)).toEqual({ tuning: 'open-g', capo: 2, fifth: 'capo', fifthRaise: 0 })
+    expect(jamSettings(a)).toEqual({ tuning: 'open-g', capo: 2, fifth: 'capo', fifthSpike: 0, fifthTune: 0 })
     const d = find('D', 'major', (j) => j.setup.tuning === 'open-g' && j.setup.capo === 0)
-    expect(jamSettings(d)).toEqual({ tuning: 'open-g', capo: 0, fifth: 'tuned', fifthRaise: 2 })
+    expect(jamSettings(d)).toEqual({ tuning: 'open-g', capo: 0, fifth: 'tuned', fifthSpike: 2, fifthTune: 0 })
+    const bb = find('Bb', 'major', (j) => j.setup.tuning === 'open-g' && j.setup.capo === 3)
+    expect(jamSettings(bb)).toEqual({ tuning: 'open-g', capo: 3, fifth: 'tuned', fifthSpike: 0, fifthTune: -2 })
     const g5 = find('G', 'major', (j) => j.setup.tuning === 'open-g' && j.setup.capo === 5)
-    expect(jamSettings(g5)).toEqual({ tuning: 'open-g', capo: 5, fifth: 'open', fifthRaise: 0 })
+    expect(jamSettings(g5)).toEqual({ tuning: 'open-g', capo: 5, fifth: 'open', fifthSpike: 0, fifthTune: 0 })
     for (const key of ['G', 'D', 'A', 'C', 'F', 'Bb'] as const) {
       for (const j of setupsFor(key)) expect(sameSetup(exploreSetup(jamSettings(j)), j.setup)).toBe(true)
     }
   })
 
   it('keeps a tuned 5th string through settings parsing', () => {
-    expect(parseSettings(JSON.stringify({ fifth: 'tuned', fifthRaise: 2 }))).toMatchObject({ fifth: 'tuned', fifthRaise: 2 })
-    expect(parseSettings(JSON.stringify({ fifth: 'tuned', fifthRaise: 40 }))).toMatchObject({ fifth: 'tuned', fifthRaise: 0 })
-    expect(parseSettings(JSON.stringify({ fifthRaise: 1.5 })).fifthRaise).toBe(0)
+    expect(parseSettings(JSON.stringify({ fifth: 'tuned', fifthSpike: 2, fifthTune: -1 }))).toMatchObject({ fifth: 'tuned', fifthSpike: 2, fifthTune: -1 })
+    expect(parseSettings(JSON.stringify({ fifth: 'tuned', fifthSpike: 9, fifthTune: 40 }))).toMatchObject({ fifthSpike: 0, fifthTune: 0 })
+    expect(parseSettings(JSON.stringify({ fifthTune: 1.5 })).fifthTune).toBe(0)
+    const settings = parseSettings(JSON.stringify(DEFAULT_SETTINGS))
+    expect(settings).toMatchObject({ fifthSpike: 0, fifthTune: 0 })
+  })
+
+  it('migrates an old tuned fifthRaise to a retune', () => {
+    const old = parseSettings(JSON.stringify({ tuning: 'open-g', capo: 3, fifth: 'tuned', fifthRaise: -2 }))
+    expect(old).toMatchObject({ fifth: 'tuned', fifthSpike: 0, fifthTune: -2 })
+    expect(old).not.toHaveProperty('fifthRaise')
+    const setup = exploreSetup(old)
+    expect(openMidi(setup, 5)).toBe(65) // F4
+    expect(soundingMidi(setup, { string: 5, fret: 6 })).toBe(66) // F♯4
+    expect(parseSettings(JSON.stringify({ fifth: 'tuned', fifthRaise: 40 }))).toMatchObject({ fifthSpike: 0, fifthTune: 0 })
   })
 
   it('describes a setup in glanceable parts', () => {
     const a = find('A', 'dorian', (j) => j.setup.tuning === 'sawmill')
     expect(jamRow(a)).toEqual({ tuning: 'Sawmill (G modal)', capo: 'capo 2', fifth: '5th spiked at 7 (A)', drone: 'drone on 1' })
     const bb = setupsFor('Bb', 'major')[0]!
-    expect(jamRow(bb).fifth).toBe('5th down 2 (F)')
+    expect(jamRow(bb).fifth).toBe('5th tuned down 2 (F)')
   })
 
   it('labels a tuned 5th string in the key', () => {
-    expect(tunedFifthLabel({ tuning: 'open-g', capo: 0, fifthRaise: 2 }, 'D')).toBe('Up 2 (A)')
-    expect(tunedFifthLabel({ tuning: 'open-g', capo: 3, fifthRaise: -2 }, 'Bb')).toBe('Down 2 (F)')
+    expect(tunedFifthLabel({ tuning: 'open-g', capo: 0, fifthRaise: 2 }, 'D')).toBe('Spiked at fret 7 (A)')
+    expect(tunedFifthLabel({ tuning: 'open-g', capo: 3, fifthRaise: 0, fifthTune: -2 }, 'Bb')).toBe('Tuned down 2 to F')
+    expect(tunedFifthLabel({ tuning: 'open-g', capo: 0, fifthRaise: 2, fifthTune: -1 }, 'Ab')).toBe('Spiked at fret 7, tuned down 1 to A♭')
+    expect(tunedFifthLabel({ tuning: 'open-g', capo: 7, fifthRaise: 0 }, 'D')).toBe('Under the capo (A)')
   })
 })

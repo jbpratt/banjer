@@ -1,0 +1,134 @@
+/* Mic start/stop, level meter and failure help. Tokens from src/styles/tokens.css. */
+
+.bar {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit-target);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  font-weight: var(--font-weight-semibold);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
+}
+
+.primary {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: var(--color-on-accent);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-accent);
+}
+
+.button:disabled {
+  opacity: 0.7;
+}
+
+/* A mic capsule and a stop square, drawn in CSS so they follow the text color. */
+.micIcon {
+  inline-size: 0.6em;
+  block-size: 1em;
+  border: 2px solid currentColor;
+  border-radius: 0.3em;
+}
+
+.stopIcon {
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 12rem;
+  max-width: 24rem;
+  font-size: var(--font-size-sm);
+}
+
+.levelLabel {
+  font-weight: var(--font-weight-semibold);
+}
+
+.levelText {
+  min-width: 6.5em;
+  color: var(--color-ink-muted);
+}
+
+.meter {
+  position: relative;
+  flex: 1;
+  block-size: 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: var(--color-ink-subtle);
+}
+
+.fill[data-loud] {
+  background: var(--color-accent-strong);
+}
+
+/* Where the tracker starts listening. */
+.gate {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 2px;
+  background: var(--color-ink);
+  opacity: 0.5;
+}
+
+.messages:empty {
+  display: none;
+}
+
+.error,
+.warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.error {
+  border-inline-start: 3px solid var(--color-status-lost);
+  background: var(--color-status-lost-soft);
+}
+
+.warning {
+  border-inline-start: 3px solid var(--color-status-shaky);
+  background: var(--color-status-shaky-soft);
+}

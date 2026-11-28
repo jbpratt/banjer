@@ -1,6 +1,6 @@
 /** Pure helpers for the Keys view's modes, drone map and jam-key finder. */
 import type { Setup } from '../../../domain/types.ts'
-import { droneInterval, MODES, openMidi, pitchClass, prettyNote, SCALES, spell, spellDegree, TUNINGS } from '../../../theory/index.ts'
+import { droneInterval, fifthNut, fifthRaise, fifthTune, FIFTH_STRING_START, MODES, openMidi, pitchClass, prettyNote, SCALES, spell, spellDegree, TUNINGS } from '../../../theory/index.ts'
 import type { DroneInterval, DroneRole, FifthHandling, JamSetup, ModeChange, ModeChord, ModeId, ModeKeyInfo, SpelledNote } from '../../../theory/index.ts'
 import type { Settings } from '../../settings.ts'
 import { degreeWord } from './lab.ts'
@@ -99,24 +99,25 @@ export function droneCheck(setup: Setup, info: ModeKeyInfo): DroneCheck {
 }
 
 /** Settings that put a jam setup on every view: capo-linked or open when they can, else 'tuned'. */
-export function jamSettings(j: JamSetup): Pick<Settings, 'tuning' | 'capo' | 'fifth' | 'fifthRaise'> {
+export function jamSettings(j: JamSetup): Pick<Settings, 'tuning' | 'capo' | 'fifth' | 'fifthSpike' | 'fifthTune'> {
   const { tuning, capo } = j.setup
-  const raise = j.setup.fifthRaise ?? capo
-  if (raise === capo) return { tuning, capo, fifth: 'capo', fifthRaise: 0 }
-  if (raise === 0) return { tuning, capo, fifth: 'open', fifthRaise: 0 }
-  return { tuning, capo, fifth: 'tuned', fifthRaise: raise }
+  const spike = fifthRaise(j.setup)
+  const tune = fifthTune(j.setup)
+  if (tune === 0 && spike === capo) return { tuning, capo, fifth: 'capo', fifthSpike: 0, fifthTune: 0 }
+  if (tune === 0 && spike === 0) return { tuning, capo, fifth: 'open', fifthSpike: 0, fifthTune: 0 }
+  return { tuning, capo, fifth: 'tuned', fifthSpike: spike, fifthTune: tune }
 }
 
-/** Whether two setups sound the same: tuning, capo, and the 5th string's pitch. */
+/** Whether two setups play the same: tuning, capo, and the 5th string's nut and pitch. */
 export function sameSetup(a: Setup, b: Setup): boolean {
-  return a.tuning === b.tuning && a.capo === b.capo && openMidi(a, 5) === openMidi(b, 5)
+  return a.tuning === b.tuning && a.capo === b.capo && fifthNut(a) === fifthNut(b) && openMidi(a, 5) === openMidi(b, 5)
 }
 
-/** "open", "spiked at 7", "up 2": how the 5th string gets to its note. */
-export function fifthMethodText(f: FifthHandling): string {
+/** "open", "spiked at 7", "tuned up 2", "under the capo": how the 5th string gets to its note. */
+export function fifthMethodText(f: FifthHandling, capo = 0): string {
   if (f.method === 'spike') return `spiked at ${f.spikeFret}`
-  if (f.method === 'retune') return `${f.semitones > 0 ? 'up' : 'down'} ${Math.abs(f.semitones)}`
-  return 'open'
+  if (f.method === 'retune') return `tuned ${f.semitones > 0 ? 'up' : 'down'} ${Math.abs(f.semitones)}`
+  return capo > FIFTH_STRING_START ? 'under the capo' : 'open'
 }
 
 export interface JamRow {
@@ -134,16 +135,23 @@ export function jamRow(j: JamSetup): JamRow {
   return {
     tuning: TUNINGS[j.setup.tuning].name,
     capo: j.setup.capo ? `capo ${j.setup.capo}` : 'no capo',
-    fifth: `5th ${fifthMethodText(j.fifth)} (${note})`,
+    fifth: `5th ${fifthMethodText(j.fifth, j.setup.capo)} (${note})`,
     drone: `drone on ${prettyNote(j.fifth.degree)}`,
   }
 }
 
-/** The 5th-string option the Explore toolbar shows for a 'tuned' setting: "Up 2 (A)", spelled in `key`. */
+/**
+ * The 5th-string option the Explore toolbar shows for a 'tuned' setting, spelled in `key`:
+ * "Spiked at fret 7 (A)", "Tuned up 2 to A", "Spiked at fret 7, tuned down 1 to A♭".
+ */
 export function tunedFifthLabel(setup: Setup, key: SpelledNote): string {
-  const raise = setup.fifthRaise ?? setup.capo
+  const spike = fifthRaise(setup)
+  const tune = fifthTune(setup)
   const name = prettyNote(spell(pitchClass(openMidi(setup, 5)), key))
-  return raise === 0 ? `Open (${name})` : `${raise > 0 ? 'Up' : 'Down'} ${Math.abs(raise)} (${name})`
+  const tuned = `uned ${tune > 0 ? 'up' : 'down'} ${Math.abs(tune)} to ${name}`
+  if (spike > 0) return tune === 0 ? `Spiked at fret ${FIFTH_STRING_START + spike} (${name})` : `Spiked at fret ${FIFTH_STRING_START + spike}, t${tuned}`
+  if (tune !== 0) return `T${tuned}`
+  return setup.capo > FIFTH_STRING_START ? `Under the capo (${name})` : `Open (${name})`
 }
 
 /** The key's major chords among I, IV, V and ♭VII, for the barre list: I IV V in major, I IV ♭VII in mixolydian. */

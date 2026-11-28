@@ -10,6 +10,7 @@ import { Explore } from './views/explore/Explore.tsx'
 import { Listen } from './views/listen/Listen.tsx'
 import { Metronome } from './views/Metronome.tsx'
 import { Settings } from './views/Settings.tsx'
+import { Tune } from './views/tune/Tune.tsx'
 
 const Gallery = lazy(() => import('../ui/instrument/Gallery.tsx').then((m) => ({ default: m.Gallery })))
 
@@ -25,8 +26,9 @@ function useRoute(): Route {
   return useMemo(() => parseRoute(hash), [hash])
 }
 
-const NAV: { view: 'explore' | 'listen' | 'settings'; label: string }[] = [
+const NAV: { view: 'explore' | 'tune' | 'listen' | 'settings'; label: string }[] = [
   { view: 'explore', label: 'Explore' },
+  { view: 'tune', label: 'Tune' },
   { view: 'listen', label: 'Listen' },
   { view: 'settings', label: 'Settings' },
 ]
@@ -49,6 +51,7 @@ export function App() {
   useEffect(() => {
     if (route.view === 'settings') document.title = 'Settings · Banjer'
     else if (route.view === 'listen') document.title = 'Listen · Banjer'
+    else if (route.view === 'tune') document.title = 'Tune · Banjer'
     else if (route.view === 'gallery') document.title = 'Gallery · Banjer'
   }, [route.view])
 
@@ -93,6 +96,7 @@ export function App() {
         {route.view === 'explore' && (
           <Explore content={content} settings={settings} route={route} onRoute={(r) => window.location.replace(formatRoute(r))} />
         )}
+        {route.view === 'tune' && <Tune route={route} settings={settings} />}
         {route.view === 'listen' && <Listen route={route} />}
         {route.view === 'settings' && <Settings settings={settings} />}
       </main>

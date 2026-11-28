@@ -56,14 +56,19 @@ export function installEscapeStop(): () => void {
 
 let wakeLock: WakeLockSentinel | null = null
 let wantWakeLock = false
+/** A request in flight, so start → stop → start doesn't send a second one. */
+let wakeLockPending = false
 
 function requestWakeLock(): void {
-  if (!wantWakeLock || wakeLock || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return
+  if (!wantWakeLock || wakeLock || wakeLockPending || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return
   if (document.visibilityState !== 'visible') return
+  wakeLockPending = true
   navigator.wakeLock
     .request('screen')
     .then((lock) => {
-      if (!wantWakeLock) {
+      wakeLockPending = false
+      // Unwanted by now (stopped while pending), or one is already held: let this one go.
+      if (!wantWakeLock || wakeLock) {
         void lock.release().catch(() => {})
         return
       }
@@ -73,7 +78,9 @@ function requestWakeLock(): void {
         if (wakeLock === lock) wakeLock = null
       })
     })
-    .catch(() => {})
+    .catch(() => {
+      wakeLockPending = false
+    })
 }
 
 function releaseWakeLock(): void {

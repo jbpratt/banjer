@@ -6,8 +6,9 @@ export type Theme = 'auto' | 'light' | 'dark'
 /** What Explore's fretboard markers show: chord or scale degrees, or note names. */
 export type LabelMode = 'degree' | 'note'
 /**
- * The 5th string: spiked or retuned up with the capo (`fifthRaise = capo`), left open, or
- * `tuned` by `Settings.fifthRaise` semitones (a jam setup's spike or retune, from Keys).
+ * The 5th string: spiked with the capo (at fret 5 + capo), left open (under a capo at 6+ it
+ * is clamped by the capo), or `tuned`: a jam setup's spike and/or retune from Keys,
+ * `Settings.fifthSpike` and `Settings.fifthTune`.
  */
 export type FifthMode = 'capo' | 'open' | 'tuned'
 /**
@@ -42,8 +43,10 @@ export interface Settings {
   /** Explore's capo fret for strings 1–4, 0–9. Subjects stay the sounding chord or key. */
   capo: number
   fifth: FifthMode
-  /** Semitones the 5th string is spiked or retuned when `fifth` is 'tuned': −5 to +7. */
-  fifthRaise: number
+  /** When `fifth` is 'tuned': semitones the 5th string is spiked (`Setup.fifthRaise`), 0 to 7. */
+  fifthSpike: number
+  /** When `fifth` is 'tuned': semitones the 5th string is retuned (`Setup.fifthTune`), −5 to +7. */
+  fifthTune: number
   strum: StrumStyle
   metronome: MetronomeSettings
 }
@@ -56,7 +59,8 @@ export const DEFAULT_SETTINGS: Settings = {
   tuning: 'open-g',
   capo: 0,
   fifth: 'capo',
-  fifthRaise: 0,
+  fifthSpike: 0,
+  fifthTune: 0,
   strum: 'down',
   // Old-time tunes are mostly in 2.
   metronome: { bpm: 96, beatsPerBar: 2, subdivision: 1, accent: true, open: false },
@@ -64,8 +68,9 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const THEMES: readonly Theme[] = ['auto', 'light', 'dark']
 const FIFTHS: readonly FifthMode[] = ['capo', 'open', 'tuned']
-export const FIFTH_RAISE_MIN = -5
-export const FIFTH_RAISE_MAX = 7
+export const FIFTH_TUNE_MIN = -5
+export const FIFTH_TUNE_MAX = 7
+export const FIFTH_SPIKE_MAX = 7
 const STRUMS: readonly StrumStyle[] = ['down', 'up', 'arpeggio', 'brush']
 const TUNING_IDS = Object.keys(TUNINGS) as TuningId[]
 
@@ -82,13 +87,29 @@ export function parseCapo(v: unknown): number | null {
 }
 
 /** Explore's instrument setup from settings. */
-export function exploreSetup(s: Pick<Settings, 'tuning' | 'capo' | 'fifth'> & Partial<Pick<Settings, 'fifthRaise'>>): Setup {
-  const fifthRaise = s.fifth === 'capo' ? s.capo : s.fifth === 'tuned' ? (s.fifthRaise ?? 0) : 0
-  return { tuning: s.tuning, capo: s.capo, fifthRaise }
+export function exploreSetup(
+  s: Pick<Settings, 'tuning' | 'capo' | 'fifth'> & Partial<Pick<Settings, 'fifthSpike' | 'fifthTune'>>,
+): Setup {
+  const { tuning, capo } = s
+  if (s.fifth === 'capo') return { tuning, capo, fifthRaise: capo }
+  if (s.fifth === 'open') return { tuning, capo, fifthRaise: 0 }
+  const fifthTune = s.fifthTune ?? 0
+  return { tuning, capo, fifthRaise: s.fifthSpike ?? 0, ...(fifthTune ? { fifthTune } : {}) }
 }
 
-function parseFifthRaise(v: unknown): number {
-  return typeof v === 'number' && Number.isInteger(v) && v >= FIFTH_RAISE_MIN && v <= FIFTH_RAISE_MAX ? v : 0
+function intIn(v: unknown, lo: number, hi: number): number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : 0
+}
+
+/**
+ * The 'tuned' 5th string. Before 2026-11 one `fifthRaise` held a spike or a retune and was
+ * modelled as a spike; "Use this" mostly stored retunes, so an old `fifthRaise` becomes a retune.
+ */
+function parseFifth(v: Record<string, unknown>): Pick<Settings, 'fifthSpike' | 'fifthTune'> {
+  if (!('fifthSpike' in v) && !('fifthTune' in v) && 'fifthRaise' in v) {
+    return { fifthSpike: 0, fifthTune: intIn(v.fifthRaise, FIFTH_TUNE_MIN, FIFTH_TUNE_MAX) }
+  }
+  return { fifthSpike: intIn(v.fifthSpike, 0, FIFTH_SPIKE_MAX), fifthTune: intIn(v.fifthTune, FIFTH_TUNE_MIN, FIFTH_TUNE_MAX) }
 }
 
 function parseMetronome(raw: unknown): MetronomeSettings {
@@ -125,7 +146,7 @@ export function parseSettings(raw: string | null): Settings {
     tuning: pick(v.tuning, TUNING_IDS, d.tuning),
     capo: parseCapo(v.capo) ?? d.capo,
     fifth: pick(v.fifth, FIFTHS, d.fifth),
-    fifthRaise: parseFifthRaise(v.fifthRaise),
+    ...parseFifth(v),
     strum: pick(v.strum, STRUMS, d.strum),
     metronome: parseMetronome(v.metronome),
   }

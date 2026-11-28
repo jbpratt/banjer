@@ -179,7 +179,7 @@ export function Gallery() {
         <Case title="Capo 2, 5th string spiked at 7: open A chord (opens sit on the capo and spike)">
           <Fretboard setup={CAPO_2} markers={shapeMarkers(CAPO_2, SHAPE_G)} label="A chord, open G capo 2, 5th string spiked at 7" />
         </Case>
-        <Case title="Capo 2, 5th retuned up 3 (spike at 8), fretted shape">
+        <Case title="Capo 2, 5th spiked at 8, fretted shape">
           <Fretboard
             setup={CAPO_2_RAISE_3}
             markers={shapeMarkers(CAPO_2_RAISE_3, SHAPE_C, 'interval')}

@@ -10,7 +10,7 @@ import { soundingKey } from './setups.ts'
 
 export interface TunerTarget {
   string: StringNum
-  /** Open-string pitch with capo and `fifthRaise` applied. */
+  /** Open-string pitch with capo, 5th-string spike and retune applied. */
   midi: Midi
   /** Spelled in the setup's sounding home key: 'D4', 'Bb3' at open G capo 3. */
   name: string

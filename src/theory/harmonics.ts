@@ -4,7 +4,7 @@
  * these nodes, so each node is listed at its nearest fret.
  */
 import type { Midi, Position, Setup, StringNum } from '../domain/types.ts'
-import { FIFTH_STRING_START, STRINGS, fifthRaise, openMidi } from './neck.ts'
+import { FRET_COUNT, STRINGS, fifthNut, openMidi } from './neck.ts'
 import { noteName } from './pitch.ts'
 import type { SpelledNote } from './pitch.ts'
 
@@ -46,13 +46,13 @@ export interface Harmonic extends HarmonicNode {
 }
 
 /**
- * Harmonics on one string up to absolute neck fret `maxFret`. The default 24 includes the
- * nodes past the 22nd fret, over the head; pass `FRET_COUNT` to keep to the fretboard.
- * The 5th string's length starts at its nut or spike (neck fret 5 + `fifthRaise`), so
- * with no spike its 12, 7 and 5 nodes sit at neck frets 17, 12 and 10.
+ * Harmonics on one string up to absolute neck fret `maxFret` (default: the fretboard, `FRET_COUNT`;
+ * pass 24 for the nodes over the head). The 5th string's length starts at its nut
+ * (`fifthNut`: 5, the spike, or a capo at 6+), so with no spike its 12, 7 and 5 nodes sit at
+ * neck frets 17, 12 and 10 however it is tuned.
  */
-export function harmonicsOn(setup: Setup, string: StringNum, maxFret = 24, key?: SpelledNote): Harmonic[] {
-  const start = string === 5 ? FIFTH_STRING_START + fifthRaise(setup) : setup.capo
+export function harmonicsOn(setup: Setup, string: StringNum, maxFret = FRET_COUNT, key?: SpelledNote): Harmonic[] {
+  const start = string === 5 ? fifthNut(setup) : setup.capo
   const open = openMidi(setup, string)
   return HARMONIC_NODES.flatMap((node): Harmonic[] => {
     const neckFret = start + node.fret
@@ -72,6 +72,6 @@ export function harmonicsOn(setup: Setup, string: StringNum, maxFret = 24, key?:
 }
 
 /** Harmonics on every string, string 1 first, each string low node to high. */
-export function harmonics(setup: Setup, maxFret = 24, key?: SpelledNote): Harmonic[] {
+export function harmonics(setup: Setup, maxFret = FRET_COUNT, key?: SpelledNote): Harmonic[] {
   return STRINGS.flatMap((s) => harmonicsOn(setup, s, maxFret, key))
 }
