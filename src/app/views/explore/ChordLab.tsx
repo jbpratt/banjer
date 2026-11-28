@@ -275,7 +275,8 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
           frets={sel.voicing.frets}
           root={root}
           quality={quality}
-          title={`${title}, ${cardName(sel)} ${cardPosition(sel)}`}
+          title={title}
+          shape={`${cardName(sel)}, ${cardPosition(sel)}`}
         />
       )}
 

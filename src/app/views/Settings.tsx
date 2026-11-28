@@ -149,7 +149,7 @@ function MicTiming({ settings }: { settings: S }) {
       : settings.micLatencySource === 'measured'
         ? `${Math.round(stored)} ms, measured from heard clicks.`
         : `About ${Math.round(stored)} ms, estimated; timing readings are approximate.`
-  const levelText = level === null ? '' : `${level} dB`
+  const levelText = level === null ? '' : `${level < 0 ? '−' : ''}${Math.abs(level)} dB`
 
   return (
     <fieldset className={styles.fieldset}>

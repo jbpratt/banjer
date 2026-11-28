@@ -13,8 +13,10 @@ interface Props {
   frets: Frets4
   root: SpelledNote
   quality: string
-  /** "G7, open shape at the nut": what is being checked. */
+  /** The chord, "G7". */
   title: string
+  /** Which card: "Open, fret 3". */
+  shape: string
 }
 
 type State =
@@ -43,7 +45,7 @@ function Verdict({ v }: { v: NoteVerdict }) {
  * "Check with mic": listens for the next strum of the selected shape and says which chord tones
  * sounded. Facts against the shape on screen; nothing is kept.
  */
-export function MicChordCheck({ setup, frets, root, quality, title }: Props) {
+export function MicChordCheck({ setup, frets, root, quality, title, shape }: Props) {
   const [state, setState] = useState<State>({ kind: 'idle' })
   const holding = useRef(false)
   const run = useRef(0)
@@ -111,7 +113,7 @@ export function MicChordCheck({ setup, frets, root, quality, title }: Props) {
       </div>
 
       <p className={styles.status} role="status" aria-live="polite">
-        {state.kind === 'idle' && `Hold ${title} and strum once; the mic says which chord tones it heard.`}
+        {state.kind === 'idle' && `Hold the ${title} shape (${shape}) and strum once; the mic says which chord tones it heard.`}
         {state.kind === 'starting' && 'Starting the mic…'}
         {state.kind === 'listening' && `Listening: strum ${title} once.`}
         {state.kind === 'timeout' && `No strum heard in ${TIMEOUT_MS / 1000} seconds. Press Again and strum a little louder.`}

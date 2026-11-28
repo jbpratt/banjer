@@ -74,16 +74,17 @@
 
 .tone {
   display: grid;
-  grid-template-columns: minmax(4.5rem, auto) minmax(5.5rem, auto) minmax(0, 1fr);
+  grid-template-columns: 4.5rem 6.5rem minmax(0, 1fr);
   align-items: baseline;
   gap: var(--space-3);
   padding: var(--space-1) var(--space-2);
+  border-inline-start: 3px solid transparent;
   border-radius: var(--radius-sm);
 }
 
-/* The notes that make the quality: a rule on the leading edge, plus bold. */
+/* The notes that make the quality: a rule on the leading edge and a soft band. */
 .tone[data-defining] {
-  border-inline-start: 3px solid var(--color-accent-strong);
+  border-inline-start-color: var(--color-accent-strong);
   background: var(--color-accent-soft);
 }
 
@@ -148,7 +149,7 @@
 
 @media (max-width: 37.5em) {
   .tone {
-    grid-template-columns: minmax(4rem, auto) minmax(0, 1fr);
+    grid-template-columns: 4rem minmax(0, 1fr);
   }
 
   .where {
