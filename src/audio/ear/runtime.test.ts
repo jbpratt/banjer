@@ -179,7 +179,7 @@ describe('looper', () => {
   it('plays the region as a sample-accurate loop and tracks the playhead', async () => {
     const { looper } = await loaded()
     looper.setRegion(1, 2)
-    looper.play()
+    expect(looper.play()).toBeCloseTo(0.03, 6)
     const [src] = ctx.started
     expect(src!.loop).toBe(true)
     expect(src!.buffer!.length).toBe(RATE)
@@ -284,6 +284,16 @@ describe('looper', () => {
     const looper = createLooper(graph)
     expect(looper.loadSamples(new Float32Array(4000), 4000)).toBe(1)
     expect(looper.samples()!.length).toBe(8000)
+  })
+
+  it('reports the engine context timing', async () => {
+    const engine = createAudioEngine({ renderer: null, loopRenderer: null })
+    await engine.unlock()
+    ctx = FakeContext.last!
+    ctx.currentTime = 2.5
+    ctx.outputLatency = 0.02
+    ctx.baseLatency = 0.005
+    expect(engine.timing()).toEqual({ currentTime: 2.5, outputLatency: 0.02, baseLatency: 0.005, sampleRate: 8000 })
   })
 
   it('survives engine.stop() and stops on dispose', async () => {

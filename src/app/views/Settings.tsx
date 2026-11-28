@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { LatencyEstimate, MicSettings } from '../../audio/index.ts'
 import { getEngine, startMetronome, stopMetronome } from '../audio.ts'
-import { LEVEL_FLOOR_DB, rawInputWarning, useMicLevel } from '../mic.ts'
-import { acquireMic, estimateLatencyMs, micErrorText, releaseMic } from '../micCheck.ts'
+import { LEVEL_FLOOR_DB, acquireMic, estimateLatencyMs, micErrorText, rawInputWarning, useMicLevel } from '../mic.ts'
 import type { Settings as S } from '../settings.ts'
 import { updateSettings } from '../settingsStore.ts'
 import mt from './MicTiming.module.css'
@@ -80,25 +79,23 @@ const CAL_CLICKS = 8
 function MicTiming({ settings }: { settings: S }) {
   const [mic, setMic] = useState<MicState>({ kind: 'off' })
   const [cal, setCal] = useState<Calibration>({ kind: 'idle' })
-  const holding = useRef(false)
+  const lease = useRef<(() => void) | null>(null)
   const level = useMicLevel(mic.kind === 'on')
 
   useEffect(
     () => () => {
-      if (holding.current) {
-        holding.current = false
-        releaseMic()
-      }
+      lease.current?.()
+      lease.current = null
     },
     [],
   )
 
-  // The device going away (or another view stopping the mic) turns this off too.
+  // The device going away turns this off too.
   useEffect(
     () =>
       getEngine().mic.onStateChange((running) => {
-        if (!running && holding.current) {
-          holding.current = false
+        if (!running && lease.current) {
+          lease.current = null
           setMic({ kind: 'off' })
         }
       }),
@@ -109,15 +106,13 @@ function MicTiming({ settings }: { settings: S }) {
     setMic({ kind: 'starting' })
     const r = await acquireMic()
     if (!r.ok) return setMic({ kind: 'error', text: micErrorText(r.error, r.message) })
-    holding.current = true
+    lease.current = r.release
     setMic({ kind: 'on', input: r.settings })
   }
 
   function stop() {
-    if (holding.current) {
-      holding.current = false
-      releaseMic()
-    }
+    lease.current?.()
+    lease.current = null
     setMic({ kind: 'off' })
   }
 

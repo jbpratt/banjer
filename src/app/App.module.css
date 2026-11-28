@@ -57,6 +57,10 @@
   text-decoration: none;
 }
 
+.navIcon {
+  display: none;
+}
+
 .navLink:hover {
   color: var(--color-ink);
   background: var(--color-surface-sunken);
@@ -88,9 +92,32 @@
     padding-inline: var(--space-2);
   }
 
+  .nav {
+    gap: 0;
+  }
+
+  /* Settings becomes a gear; the word stays as its accessible name. */
+  .navLink[data-icon] {
+    justify-content: center;
+    min-width: var(--hit-target);
+  }
+
+  .navLink[data-icon] .navIcon {
+    display: block;
+  }
+
+  .navLink[data-icon] .navText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .header nav {
     min-width: 0;
-    overflow-x: auto;
+    margin-inline-start: auto;
   }
 }
 

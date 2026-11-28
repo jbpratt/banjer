@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { RecordingAnalysis } from '../../../audio/ear/analysis.ts'
+import type { RecordingAnalysis } from '../../../audio/index.ts'
 import { correctionCents, summarize, tuningText } from './match.ts'
 import {
   DEFAULT_LATENCY_S,
@@ -10,11 +10,15 @@ import {
   createContextClock,
   dropBefore,
   fromInt16,
+  loopTakeProblem,
   measuredLatencyMs,
   nextTakeNumber,
   outputLatencyFrom,
   parseTakeMeta,
   passFrames,
+  passSeconds,
+  sourceKeyRange,
+  splitTakes,
   takeFileName,
   takeId,
   takeLabel,
@@ -24,7 +28,7 @@ import {
   toInt16,
   wholePasses,
 } from './takes.ts'
-import type { Chunk } from './takes.ts'
+import type { Chunk, TakeMeta } from './takes.ts'
 
 const SR = 48000
 
@@ -122,6 +126,28 @@ describe('take storage keys', () => {
     expect(takeLoopKey('s', { start: 12.501, end: 19.999 })).toBe(loop.replace('url:https://x.org/a.mp3', 's'))
   })
 
+  it('finds every loop of a source by key range, and no other source', () => {
+    const [lo, hi] = sourceKeyRange('s')
+    const inside = (k: string) => k >= lo && k <= hi
+    expect(inside(takeLoopKey('s', { start: 1, end: 2 }))).toBe(true)
+    expect(inside(takeLoopKey('s', null))).toBe(true)
+    expect(inside(takeLoopKey('s2', null))).toBe(false)
+    expect(inside(takeLoopKey('r', null))).toBe(false)
+  })
+
+  it('splits takes into this loop (and free) and other loops, in time order', () => {
+    const meta = (loop: string, n: number, region: { start: number; end: number } | null) =>
+      ({ id: takeId(loop, n), loop, n, kind: region ? 'loop' : 'free', region }) as TakeMeta
+    const a = takeLoopKey('s', { start: 1, end: 2 })
+    const b = takeLoopKey('s', { start: 5, end: 6 })
+    const c = takeLoopKey('s', { start: 3, end: 4 })
+    const free = takeLoopKey('s', null)
+    const all = [meta(free, 1, null), meta(b, 1, { start: 5, end: 6 }), meta(a, 2, { start: 1, end: 2 }), meta(c, 1, { start: 3, end: 4 }), meta(a, 1, { start: 1, end: 2 })]
+    const { here, elsewhere } = splitTakes(all, a, free)
+    expect(here.map((t) => t.id)).toEqual([takeId(a, 1), takeId(a, 2), takeId(free, 1)])
+    expect(elsewhere.map((t) => t.loop)).toEqual([c, b])
+  })
+
   it('numbers takes from 1, reusing gaps', () => {
     expect(nextTakeNumber([])).toBe(1)
     expect(nextTakeNumber([1, 2])).toBe(3)
@@ -194,5 +220,14 @@ describe('matcher wording', () => {
     expect(s.sureness).toBe('likely')
     expect(s.setupText).toMatch(/^Open G, capo 2/)
     expect(summarize(analysis(34, 0.1)).sureness).toBe('maybe')
+  })
+})
+
+describe('loop take length', () => {
+  it('measures a pass in playing time and blocks one longer than a take', () => {
+    expect(passSeconds({ start: 0, end: 60 }, 0.5)).toBe(120)
+    expect(loopTakeProblem({ start: 0, end: 60 }, 1)).toBeNull()
+    expect(loopTakeProblem({ start: 0, end: 45 }, 0.5)).toBeNull()
+    expect(loopTakeProblem({ start: 0, end: 60 }, 0.5)).toMatch(/120 s/)
   })
 })

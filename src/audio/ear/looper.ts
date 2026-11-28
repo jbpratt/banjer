@@ -363,13 +363,14 @@ export function createLooper(graph: () => LooperGraph, opts: LooperOptions = {})
     },
 
     play() {
-      if (!source || disposed) return
+      if (!source || disposed) return null
       const g = graph()
       if (g.ctx.state !== 'running') void g.ctx.resume().catch(() => {})
       if (playing) silence(g)
       playing = true
-      if (current) voice(g, current, g.ctx.currentTime + LEAD, 0)
+      const at = current ? voice(g, current, g.ctx.currentTime + LEAD, 0).at : null
       emit()
+      return at
     },
 
     stop() {

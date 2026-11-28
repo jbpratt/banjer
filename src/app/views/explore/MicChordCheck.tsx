@@ -3,7 +3,7 @@ import type { ChordEvent, NoteVerdict } from '../../../audio/index.ts'
 import type { Setup } from '../../../domain/types.ts'
 import type { Frets4, SpelledNote } from '../../../theory/index.ts'
 import { getEngine } from '../../audio.ts'
-import { acquireMic, micErrorText, releaseMic } from '../../micCheck.ts'
+import { acquireMic, micErrorText } from '../../mic.ts'
 import { checkTargets, chordCheckReport, verdictWord, whereText } from './chordCheck.ts'
 import styles from './MicChordCheck.module.css'
 
@@ -47,35 +47,33 @@ function Verdict({ v }: { v: NoteVerdict }) {
  */
 export function MicChordCheck({ setup, frets, root, quality, title, shape }: Props) {
   const [state, setState] = useState<State>({ kind: 'idle' })
-  const holding = useRef(false)
+  const lease = useRef<(() => void) | null>(null)
   const run = useRef(0)
 
   // Let go of the mic when the card changes or the lab closes; a pending check resolves null.
   useEffect(
     () => () => {
       run.current++
-      if (holding.current) {
-        holding.current = false
-        releaseMic()
-      }
+      lease.current?.()
+      lease.current = null
     },
     [],
   )
 
   async function listen() {
     const id = ++run.current
-    if (!holding.current) {
+    if (!lease.current || !getEngine().mic.isRunning()) {
       setState({ kind: 'starting' })
       const r = await acquireMic()
       if (id !== run.current) {
-        if (r.ok) releaseMic()
+        if (r.ok) r.release()
         return
       }
       if (!r.ok) {
         setState({ kind: 'error', text: micErrorText(r.error, r.message) })
         return
       }
-      holding.current = true
+      lease.current = r.release
     }
     setState({ kind: 'listening' })
     const { expected, drone } = checkTargets(setup, frets)
@@ -86,10 +84,8 @@ export function MicChordCheck({ setup, frets, root, quality, title, shape }: Pro
 
   function stop() {
     run.current++
-    if (holding.current) {
-      holding.current = false
-      releaseMic()
-    }
+    lease.current?.()
+    lease.current = null
     setState({ kind: 'idle' })
   }
 

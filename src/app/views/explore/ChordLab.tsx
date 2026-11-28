@@ -24,6 +24,7 @@ import type { SpelledNote, TriadForm } from '../../../theory/index.ts'
 import { ChoiceChips } from '../../../ui/controls/Chips.tsx'
 import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
+import type { SetupDisclosure } from '../../../ui/controls/Toolbar.tsx'
 import { ChordDiagram, Fretboard, chordWindow } from '../../../ui/instrument/index.ts'
 import { getEngine, playSteps } from '../../audio.ts'
 import type { Content } from '../../content.ts'
@@ -77,6 +78,8 @@ interface Props {
   leftHanded: boolean
   /** Explore's shared board setup (tuning, capo, labels, strum), the toolbar's setup row. */
   controls: ReactNode
+  /** The setup row's summary and open state. */
+  disclosure?: SetupDisclosure
   onChord: (root: SpelledNote, quality: string) => void
 }
 
@@ -95,7 +98,7 @@ interface Picked {
   form: TriadForm | null
 }
 
-export function ChordLab({ content, setup, strum: strumStyle, root, quality, labels, leftHanded, controls, onChord }: Props) {
+export function ChordLab({ content, setup, strum: strumStyle, root, quality, labels, leftHanded, controls, disclosure, onChord }: Props) {
   const tuning = setup.tuning
   const cards = useMemo(() => labCards(setup, root, quality), [setup, root, quality])
   // A new chord or setup keeps the hand where it was (`keepCard`). Moved during render, so
@@ -193,6 +196,7 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
   return (
     <>
       <Toolbar
+        disclosure={disclosure}
         subject={
           <RootPicker
             legend="Root"

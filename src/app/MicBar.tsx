@@ -12,13 +12,13 @@ interface Props {
 
 /**
  * Start/Stop listening, the level meter, and why the mic didn't start, in plain language.
- * Pair with `useMic()`; the mic stops when the owning view unmounts.
+ * Pair with `useMic()`; the view's hold on the mic ends when it unmounts.
  */
 export function MicBar({ mic, hint }: Props) {
   const running = mic.status === 'running'
   const db = useMicLevel(running)
   const labelId = useId()
-  const help = mic.status === 'error' && mic.error ? micErrorHelp(mic.error, mic.message) : null
+  const help = mic.status === 'error' && mic.error ? micErrorHelp(mic.error, mic.message, 'Start listening') : null
   const warning = running ? rawInputWarning(mic.settings) : null
   const loud = db >= LEVEL_GATE_DB
   return (

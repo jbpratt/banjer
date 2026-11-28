@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TuningId } from '../../../domain/types.ts'
 import { FIFTH_STRING_START, TUNINGS, keysContaining } from '../../../theory/index.ts'
 import { Segmented } from '../../../ui/controls/Segmented.tsx'
@@ -9,12 +9,13 @@ import type { ExploreMode, Route } from '../../routes.ts'
 import { CAPO_MAX, exploreSetup } from '../../settings.ts'
 import type { FifthMode, Settings, StrumStyle } from '../../settings.ts'
 import { updateSettings } from '../../settingsStore.ts'
+import { readStorage, writeStorage } from '../../storage.ts'
 import viewStyles from '../Views.module.css'
 import { ChordLab } from './ChordLab.tsx'
 import styles from './Explore.module.css'
 import { KeyView } from './KeyView.tsx'
 import { exploreTitle, resolveChord, resolveKey } from './lab.ts'
-import { tunedFifthLabel } from './keys.ts'
+import { setupSummary, tunedFifthLabel } from './keys.ts'
 import { ScaleView } from './ScaleView.tsx'
 
 const TABS: { mode: ExploreMode; label: string }[] = [
@@ -34,6 +35,15 @@ const STRUM_OPTIONS: { value: StrumStyle; label: string }[] = [
   { value: 'arpeggio', label: 'Arpeggio' },
   { value: 'brush', label: 'Brush and thumb' },
 ]
+
+/** Whether the setup row is open: the learner's last choice, else open unless on a phone. */
+const SETUP_OPEN_KEY = 'banjer:explore-setup-open'
+
+function initialSetupOpen(): boolean {
+  const saved = readStorage(SETUP_OPEN_KEY)
+  if (saved === 'true' || saved === 'false') return saved === 'true'
+  return typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 48rem)').matches
+}
 
 interface Props {
   content: Content
@@ -60,6 +70,11 @@ export function Explore({ content, settings, route, onRoute }: Props) {
     [tuning, capo, fifth, fifthSpike, fifthTune],
   )
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [setupOpen, setSetupOpen] = useState(initialSetupOpen)
+  const toggleSetup = useCallback((open: boolean) => {
+    setSetupOpen(open)
+    writeStorage(SETUP_OPEN_KEY, String(open))
+  }, [])
 
   // Chord and key live in the URL so Claude can link straight to "#/explore/chords/D7".
   const chord = resolveChord(mode === 'chords' ? route.subject : undefined)
@@ -117,6 +132,17 @@ export function Explore({ content, settings, route, onRoute }: Props) {
     return at(m === 'chords' && mode === 'keys' ? key.value : undefined)
   }
 
+  const showFifth = capo > 0 || fifth === 'tuned'
+  const disclosure = (strums: boolean) => ({
+    summary: setupSummary(setup, mode === 'keys' ? key.value : root, {
+      fifth: showFifth,
+      labels: LABEL_OPTIONS.find((o) => o.value === labels)?.label ?? labels,
+      ...(strums ? { strum: STRUM_OPTIONS.find((o) => o.value === strum)?.label ?? strum } : {}),
+    }),
+    open: setupOpen,
+    onToggle: toggleSetup,
+  })
+
   const shared = (strums: boolean) => (
     <>
       <label className={viewStyles.field}>
@@ -139,7 +165,7 @@ export function Explore({ content, settings, route, onRoute }: Props) {
           onChange={(e) => updateSettings({ capo: clampInt(e.target.value, 0, CAPO_MAX) })}
         />
       </label>
-      {(capo > 0 || fifth === 'tuned') && (
+      {showFifth && (
         <label className={viewStyles.field}>
           5th string
           <select value={fifth} onChange={(e) => updateSettings({ fifth: e.target.value as FifthMode })}>
@@ -191,6 +217,7 @@ export function Explore({ content, settings, route, onRoute }: Props) {
           labels={labels}
           leftHanded={settings.leftHanded}
           controls={shared(true)}
+          disclosure={disclosure(true)}
           onChord={(r, q) => onRoute({ view: 'explore', mode: 'chords', subject: r + q })}
         />
       )}
@@ -204,10 +231,11 @@ export function Explore({ content, settings, route, onRoute }: Props) {
           labels={labels}
           leftHanded={settings.leftHanded}
           controls={shared(true)}
+          disclosure={disclosure(true)}
           onKey={(k, m) => onRoute({ view: 'explore', mode: 'keys', subject: k, ...(m !== 'major' ? { keyMode: m } : {}) })}
         />
       )}
-      {mode === 'scales' && <ScaleView setup={setup} labels={labels} leftHanded={settings.leftHanded} controls={shared(false)} />}
+      {mode === 'scales' && <ScaleView setup={setup} labels={labels} leftHanded={settings.leftHanded} controls={shared(false)} disclosure={disclosure(false)} />}
     </section>
   )
 }

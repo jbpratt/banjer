@@ -222,6 +222,16 @@ describe('hit targets and navigation', () => {
     expect(navigateTarget(targets, i, 'left')).toBe(i)
   })
 
+  it('steps through a chime over a wire between the cells either side', () => {
+    const w = wirePoint(g, openG, { string: 1, fret: 5 })!
+    const all = [...targets, { pos: { string: 1 as const, fret: 5 }, x: w.x, y: w.y, w: 10, h: 10 }]
+    const chime = all.length - 1
+    const cell5 = all.findIndex((t) => t.pos.string === 1 && t.pos.fret === 5)
+    expect(navigateTarget(all, cell5, 'right')).toBe(chime)
+    expect(all[navigateTarget(all, chime, 'right')]!.pos).toEqual({ string: 1, fret: 6 })
+    expect(navigateTarget(all, chime, 'left')).toBe(cell5)
+  })
+
   it('flips left/right for left-handed views', () => {
     const i = targets.findIndex((t) => t.pos.string === 1 && t.pos.fret === 3)
     expect(targets[navigateTarget(targets, i, 'left', true)]!.pos.fret).toBe(4)

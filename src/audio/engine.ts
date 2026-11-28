@@ -358,5 +358,15 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
     drone,
     createLooper: () => createLooper(mixGraph, { renderer: loops() }),
     mic: createMic(() => ensureGraph().ctx, metronome),
+
+    timing() {
+      const { ctx } = ensureGraph()
+      return {
+        currentTime: ctx.currentTime,
+        outputLatency: ctx.outputLatency || 0,
+        baseLatency: ctx.baseLatency || 0,
+        sampleRate: ctx.sampleRate,
+      }
+    },
   }
 }

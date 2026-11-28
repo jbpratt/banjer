@@ -7,6 +7,7 @@ import { ChipGroup, ChipSet, ToggleChip } from '../../../ui/controls/Chips.tsx'
 import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { Segmented } from '../../../ui/controls/Segmented.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
+import type { SetupDisclosure } from '../../../ui/controls/Toolbar.tsx'
 import { Fretboard, PitchRing } from '../../../ui/instrument/index.ts'
 import { getEngine, playSteps } from '../../audio.ts'
 import type { Content } from '../../content.ts'
@@ -42,6 +43,8 @@ interface Props {
   leftHanded: boolean
   /** Explore's shared board setup (tuning, capo, labels, strum), the toolbar's setup row. */
   controls: ReactNode
+  /** The setup row's summary and open state. */
+  disclosure?: SetupDisclosure
   onKey: (key: SpelledNote, mode: ModeId) => void
 }
 
@@ -56,7 +59,7 @@ interface Focus {
   seventh: boolean
 }
 
-export function KeyView({ content, setup, strum: strumStyle, keyName, keyMode, labels, leftHanded, controls, onKey }: Props) {
+export function KeyView({ content, setup, strum: strumStyle, keyName, keyMode, labels, leftHanded, controls, disclosure, onKey }: Props) {
   const info = useMemo(() => modeKey(keyName, keyMode), [keyName, keyMode])
   const [picked, setFocus] = useState<Focus | null>(null)
   // A focus belongs to its key; a new key or mode (from the picker or the URL) starts clear.
@@ -143,6 +146,7 @@ export function KeyView({ content, setup, strum: strumStyle, keyName, keyMode, l
   return (
     <>
       <Toolbar
+        disclosure={disclosure}
         subject={<RootPicker legend="Key" value={keyName} onChange={(n) => onKey(n, keyMode)} suffix={` ${keyMode}`} />}
         detail={<Segmented legend="Mode" options={MODE_OPTIONS} value={keyMode} onChange={(m) => onKey(keyName, m)} />}
         setup={controls}

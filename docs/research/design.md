@@ -549,6 +549,8 @@ open; 5th string open. Root on string 3." The figcaption stays visible.
 
 ## 7. Banjo tab
 
+> Historical: tab playback was removed on 2026-11-21; kept for reference, not built.
+
 **Staff and spacing:**
 
 - **Staff:** 5 lines, string 1 on top.
@@ -629,6 +631,8 @@ open; 5th string open. Root on string 3." The figcaption stays visible.
 ---
 
 ## 8. Practice screen
+
+> Historical: the practice screen and queue were removed on 2026-11-21; Explore, Listen and Tune replace it.
 
 ### 8.1 Desktop, 1280 × 800
 
@@ -733,6 +737,8 @@ under the sticky transport.
 ---
 
 ## 9. Keyboard and pedal map
+
+> Historical: the pedal map served the practice screen and went with it; only the fretboard's arrow keys remain.
 
 Pedals researched:
 

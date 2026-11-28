@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { RecordingAnalysis } from '../../../audio/ear/analysis.ts'
-import type { Looper, LooperState } from '../../../audio/index.ts'
+import type { Looper, LooperState, RecordingAnalysis } from '../../../audio/index.ts'
 import { exploreSetup } from '../../settings.ts'
 import { updateSettings, useSettings } from '../../settingsStore.ts'
 import { jamSettings, sameSetup } from '../explore/keys.ts'

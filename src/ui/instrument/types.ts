@@ -79,8 +79,9 @@ export interface FretboardProps {
   /** Called when a position is clicked or tapped, e.g. to audition the note. */
   onSelect?: (pos: Position) => void
   /**
-   * Called when a chime marker (over a fret wire) is clicked or tapped. Chimes are pointer
-   * targets only (tabIndex −1), so give keyboard users another way to play them.
+   * Called when a chime marker (over a fret wire) is clicked, tapped, or chosen with Enter or
+   * Space. Chimes join the board's arrow-key model: left and right step along a string
+   * through cells and wires alike.
    */
   onSelectChime?: (marker: FretMarker) => void
   /** Mark the strings a clawhammer brush hits (and the thumb) in the strike zone. */

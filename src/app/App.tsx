@@ -14,16 +14,33 @@ import { Tune } from './views/tune/Tune.tsx'
 
 const Gallery = lazy(() => import('../ui/instrument/Gallery.tsx').then((m) => ({ default: m.Gallery })))
 
-function subscribeHash(fn: () => void): () => void {
-  window.addEventListener('hashchange', fn)
-  return () => window.removeEventListener('hashchange', fn)
+/**
+ * The hash as of the last navigation, and a count of navigations. Views may rewrite the
+ * address quietly (history.replaceState, no hashchange): that isn't a navigation, so it
+ * doesn't change the route, and following the same link again still counts as a new one.
+ */
+interface Nav {
+  hash: string
+  n: number
 }
 
-const getHash = () => window.location.hash
+let nav: Nav = { hash: typeof window === 'undefined' ? '' : window.location.hash, n: 0 }
 
-function useRoute(): Route {
-  const hash = useSyncExternalStore(subscribeHash, getHash, () => '')
-  return useMemo(() => parseRoute(hash), [hash])
+function subscribeNav(fn: () => void): () => void {
+  const on = () => {
+    nav = { hash: window.location.hash, n: nav.n + 1 }
+    fn()
+  }
+  window.addEventListener('hashchange', on)
+  return () => window.removeEventListener('hashchange', on)
+}
+
+const getNav = () => nav
+const NO_NAV: Nav = { hash: '', n: 0 }
+
+function useRoute(): [Route, number] {
+  const { hash, n } = useSyncExternalStore(subscribeNav, getNav, () => NO_NAV)
+  return [useMemo(() => parseRoute(hash), [hash]), n]
 }
 
 const NAV: { view: 'explore' | 'tune' | 'listen' | 'settings'; label: string }[] = [
@@ -33,8 +50,24 @@ const NAV: { view: 'explore' | 'tune' | 'listen' | 'settings'; label: string }[]
   { view: 'settings', label: 'Settings' },
 ]
 
+/** Settings' icon: on phones it stands in for the word, which stays as the link's name. */
+function GearIcon() {
+  return (
+    <svg className={styles.navIcon} viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+        d="M10.3 2.8h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"
+      />
+      <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
 export function App() {
-  const route = useRoute()
+  const [route, navCount] = useRoute()
   const settings = useSettings()
   const content = useContent()
   useTheme(settings.theme)
@@ -84,8 +117,14 @@ export function App() {
           <ul className={styles.nav} role="list">
             {NAV.map((n) => (
               <li key={n.view}>
-                <a className={styles.navLink} href={n.view === 'explore' ? exploreHref : formatRoute({ view: n.view })}aria-current={route.view === n.view ? 'page' : undefined}>
-                  {n.label}
+                <a
+                  className={styles.navLink}
+                  href={n.view === 'explore' ? exploreHref : formatRoute({ view: n.view })}
+                  aria-current={route.view === n.view ? 'page' : undefined}
+                  data-icon={n.view === 'settings' ? '' : undefined}
+                >
+                  {n.view === 'settings' && <GearIcon />}
+                  <span className={styles.navText}>{n.label}</span>
                 </a>
               </li>
             ))}
@@ -97,7 +136,7 @@ export function App() {
           <Explore content={content} settings={settings} route={route} onRoute={(r) => window.location.replace(formatRoute(r))} />
         )}
         {route.view === 'tune' && <Tune route={route} settings={settings} />}
-        {route.view === 'listen' && <Listen route={route} />}
+        {route.view === 'listen' && <Listen route={route} nav={navCount} />}
         {route.view === 'settings' && <Settings settings={settings} />}
       </main>
       {/* In the shell, not in a view, so the click keeps going across routes. */}

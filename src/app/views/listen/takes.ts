@@ -4,8 +4,6 @@
 import { EAR_LIMITS } from '../../../audio/index.ts'
 import type { LoopRegion } from '../../../audio/index.ts'
 
-/** The looper books play() this far after currentTime (ear/looper.ts LEAD). */
-export const LOOPER_LEAD_S = 0.03
 /** Latency when nothing is measured and nothing could be derived, seconds. */
 export const DEFAULT_LATENCY_S = 0.04
 /** Input latency on top of output latency, for the derived estimate (see audio/types.ts). */
@@ -108,6 +106,22 @@ export function passFrames(region: LoopRegion, speed: number, sampleRate: number
   return Math.max(1, Math.round((b - a) / speed))
 }
 
+/** Seconds one pass of the loop plays for at `speed`: what a take of it lasts. */
+export function passSeconds(region: LoopRegion, speed: number): number {
+  return (region.end - region.start) / speed
+}
+
+/**
+ * Why a loop can't be recorded over, or null. Takes are capped at MAX_TAKE_S of playing time
+ * (the take player loops at most that much), and a take keeps whole passes, so one pass must
+ * fit: a 60 s loop at 50% plays for 120 s.
+ */
+export function loopTakeProblem(region: LoopRegion, speed: number): string | null {
+  const s = passSeconds(region, speed)
+  if (s <= MAX_TAKE_S + 1e-6) return null
+  return `At this speed one pass plays for ${Math.round(s)} s; takes are up to ${MAX_TAKE_S} s. Shorten the loop or speed it up to record.`
+}
+
 /** Whole passes to keep: the nearest to what was played, at least 1, within the cap. */
 export function wholePasses(recordedFrames: number, pass: number, maxFrames: number): number {
   const most = Math.max(1, Math.floor(maxFrames / pass))
@@ -190,6 +204,25 @@ export function fromInt16(x: Int16Array): Float32Array<ArrayBuffer> {
 /** A take belongs to a loop of a source (its A–B, to the centisecond) or is free over the source. */
 export function takeLoopKey(sourceKey: string, region: LoopRegion | null): string {
   return region ? `${sourceKey}|${region.start.toFixed(2)}-${region.end.toFixed(2)}` : `${sourceKey}|free`
+}
+
+/** The loop keys of every loop (and free takes) of a source, as an inclusive range. */
+export function sourceKeyRange(sourceKey: string): [string, string] {
+  return [`${sourceKey}|`, `${sourceKey}|\uffff`]
+}
+
+/**
+ * Takes on this loop and free takes first (by kind, then number), and takes on other loops of
+ * the source after, grouped by loop in time order.
+ */
+export function splitTakes(takes: readonly TakeMeta[], loopKey: string, freeKey: string): { here: TakeMeta[]; elsewhere: TakeMeta[] } {
+  const here = takes
+    .filter((t) => t.loop === loopKey || t.loop === freeKey)
+    .sort((a, b) => (a.loop === b.loop ? a.n - b.n : a.kind === 'loop' ? -1 : 1))
+  const elsewhere = takes
+    .filter((t) => t.loop !== loopKey && t.loop !== freeKey)
+    .sort((a, b) => (a.region?.start ?? 0) - (b.region?.start ?? 0) || (a.region?.end ?? 0) - (b.region?.end ?? 0) || a.n - b.n)
+  return { here, elsewhere }
 }
 
 /** "…|12.50-20.00#3": the take's id, from its loop and number. */
