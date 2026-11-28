@@ -1,0 +1,56 @@
+/* Settings › Mic & timing. Tokens only. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.button {
+  min-height: var(--hit-target);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  font-weight: var(--font-weight-semibold);
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--color-ink);
+}
+
+.button:disabled {
+  color: var(--color-ink-subtle);
+  border-color: var(--color-border);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.facts dt {
+  font-weight: var(--font-weight-semibold);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.meter {
+  inline-size: 100%;
+  block-size: 0.75rem;
+}
+
+.plain {
+  margin: 0;
+  font-weight: var(--font-weight-regular);
+}
+
+.warning {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-status-shaky);
+}
