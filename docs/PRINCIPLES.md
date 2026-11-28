@@ -37,7 +37,10 @@ quality. Claude extends it as the learner's theory grows.
   (short drone string), matching banjo tab. The 5th string begins at the 5th fret: its
   fret is either 0 (open) or an absolute neck fret ≥ 6, as written in tab.
 - **Tuning and capo are data.** Nothing assumes open G. Fret numbers on strings 1–4 are
-  relative to the capo, as in tab.
+  relative to the capo, as in tab. The 5th string's spike and retune are data too, and
+  different: a spike (`Setup.fifthRaise`) moves its nut up and leaves fretted notes alone; a
+  retune (`Setup.fifthTune`) shifts every 5th-string pitch and leaves the nut at 5. A capo at
+  6 or higher clamps the 5th string as well.
 - **The theory core is pure and proven.** No React or DOM in `src/theory`. If the
   fretboard says it's a G chord, a test says so too.
 

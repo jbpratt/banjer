@@ -10,6 +10,7 @@ import {
   chordDegree,
   chordNotes,
   fifthRaise,
+  fifthTune,
   openDegrees,
   openMidi,
   pcOf,
@@ -167,9 +168,10 @@ export interface TranslatedForm {
   strum: Strum
 }
 
-/** The other tuning's setup: same capo and 5th-string raise. */
+/** The other tuning's setup: same capo, 5th-string spike and retune. */
 export function setupIn(setup: Setup, tuning: TuningId): Setup {
-  return { tuning, capo: setup.capo, fifthRaise: fifthRaise(setup) }
+  const tune = fifthTune(setup)
+  return { tuning, capo: setup.capo, fifthRaise: fifthRaise(setup), ...(tune ? { fifthTune: tune } : {}) }
 }
 
 /**

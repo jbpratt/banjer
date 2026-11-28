@@ -54,8 +54,11 @@ interface Notice {
 
 export function Explore({ content, settings, route, onRoute }: Props) {
   const mode = route.mode ?? 'chords'
-  const { tuning, capo, fifth, fifthRaise, labels, strum } = settings
-  const setup = useMemo(() => exploreSetup({ tuning, capo, fifth, fifthRaise }), [tuning, capo, fifth, fifthRaise])
+  const { tuning, capo, fifth, fifthSpike, fifthTune, labels, strum } = settings
+  const setup = useMemo(
+    () => exploreSetup({ tuning, capo, fifth, fifthSpike, fifthTune }),
+    [tuning, capo, fifth, fifthSpike, fifthTune],
+  )
   const [notice, setNotice] = useState<Notice | null>(null)
 
   // Chord and key live in the URL so Claude can link straight to "#/explore/chords/D7".
@@ -141,7 +144,7 @@ export function Explore({ content, settings, route, onRoute }: Props) {
           5th string
           <select value={fifth} onChange={(e) => updateSettings({ fifth: e.target.value as FifthMode })}>
             {capo > 0 && <option value="capo">Spiked at fret {FIFTH_STRING_START + capo}</option>}
-            <option value="open">Open</option>
+            <option value="open">{capo > FIFTH_STRING_START ? 'Under the capo' : 'Open'}</option>
             {/* Set by Keys' "Use this" for a spike or retune the capo doesn't imply. */}
             {fifth === 'tuned' && <option value="tuned">{tunedFifthLabel(setup, key.value)}</option>}
           </select>

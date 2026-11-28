@@ -134,6 +134,20 @@ describe('harmonics', () => {
     expect(spiked.find((h) => h.fret === 12)!.nearest).toBe(TUNINGS['open-g'].strings[4] + 2 + 12)
   })
 
+  test('a retuned 5th string keeps its nodes; only the pitch moves', () => {
+    for (const fifthTune of [-3, -2, 1, 2]) {
+      const fifth = harmonicsOn({ tuning: 'open-g', capo: 3, fifthRaise: 0, fifthTune }, 5)
+      const byNode = (f: number) => fifth.find((h) => h.fret === f)!
+      expect([byNode(12).neckFret, byNode(7).neckFret, byNode(5).neckFret]).toEqual([17, 12, 10])
+      expect(byNode(12).nearest).toBe(TUNINGS['open-g'].strings[4] + fifthTune + 12)
+    }
+  })
+
+  test('maxFret defaults to the fretboard', () => {
+    expect(harmonics(OPEN_G).every((h) => h.neckFret <= 22)).toBe(true)
+    expect(harmonicsOn(OPEN_G, 1, 24).some((h) => h.neckFret === 24)).toBe(true)
+  })
+
   test('capo shifts strings 1–4; tab fret stays relative', () => {
     const h = harmonicsOn({ tuning: 'open-g', capo: 2 }, 1).find((x) => x.fret === 12)!
     expect(h.pos).toEqual({ string: 1, fret: 12 })
@@ -158,6 +172,7 @@ describe('tuner', () => {
     const d = tunerTargets({ tuning: 'open-d', capo: 0 })
     expect(d[2]!.name).toBe('F#3')
     expect(tunerTargets({ tuning: 'double-c', capo: 2, fifthRaise: 2 })[4]!.name).toBe('A4')
+    expect(tunerTargets({ tuning: 'open-g', capo: 3, fifthRaise: 0, fifthTune: -2 })[4]!.name).toBe('F4')
   })
 
   test('retune plans', () => {
