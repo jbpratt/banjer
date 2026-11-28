@@ -20,8 +20,6 @@ import styles from './TimingMeter.module.css'
 
 /** Beats in the strip, and what the split and flags are read over. */
 const SHOWN = 8
-/** Clicks are booked up to this far ahead of the audio clock, seconds. */
-const LOOKAHEAD = 0.12
 /** Keep this many booked beats; older ones and their onsets are dropped. */
 const KEEP = 24
 
@@ -30,8 +28,6 @@ type State = { kind: 'off' } | { kind: 'starting' } | { kind: 'on' } | { kind: '
 interface Heard {
   beats: { time: number; beat: number }[]
   onsets: number[]
-  /** Latest booked click: the audio clock is a little behind it. */
-  booked: number
   period: number
 }
 
@@ -53,7 +49,7 @@ export function TimingMeter() {
     if (state.kind !== 'on') return
     const engine = getEngine()
     // The tempo only seeds the first beat's length; booked clicks take over.
-    const h: Heard = { beats: [], onsets: [], booked: 0, period: 60 / bpm.current }
+    const h: Heard = { beats: [], onsets: [], period: 60 / bpm.current }
     const publish = () => setHeard({ ...h, beats: [...h.beats], onsets: [...h.onsets] })
     const offSchedule = engine.metronome.onSchedule((click) => {
       if (click === null) {
@@ -61,7 +57,6 @@ export function TimingMeter() {
         h.onsets = []
         return publish()
       }
-      h.booked = Math.max(h.booked, click.time)
       if (click.sub !== 0) return
       const last = h.beats.at(-1)
       if (last && click.time > last.time) h.period = click.time - last.time
@@ -115,10 +110,20 @@ export function TimingMeter() {
   }
 
   const on = state.kind === 'on'
+  // The audio clock, read a few times a second: a beat closes as soon as its window has
+  // passed, not when a later click happens to be booked.
+  const [now, setNow] = useState(0)
+  useEffect(() => {
+    if (!on) return
+    const tick = () => setNow(getEngine().timing().currentTime)
+    tick()
+    const t = window.setInterval(tick, 50)
+    return () => clearInterval(t)
+  }, [on])
   let shown: BeatTiming[] = []
   if (on && heard) {
     const all = readBeats(heard.beats, heard.onsets, latency.seconds, heard.period)
-    shown = fromFirstHeard(closedBeats(all, heard.booked - LOOKAHEAD, latency.seconds)).slice(-SHOWN)
+    shown = fromFirstHeard(closedBeats(all, now, latency.seconds)).slice(-SHOWN)
   }
   const split = splitOf(shown)
   const flags = timingFlags(shown)
