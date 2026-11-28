@@ -1,7 +1,7 @@
 // Runs the matcher in a worker, or chunked on the main thread if workers fail, so the page
 // stays responsive either way. One run at a time; a new run or cancel() drops the old one.
-import { analysisSteps } from '../../../audio/ear/analysis.ts'
-import type { RecordingAnalysis } from '../../../audio/ear/analysis.ts'
+import { analysisSteps } from '../../../audio/index.ts'
+import type { RecordingAnalysis } from '../../../audio/index.ts'
 
 export interface MatchRequest {
   id: number

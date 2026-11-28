@@ -52,6 +52,21 @@ export interface AudioEngine {
   createLooper(): Looper
   /** Mic input on this engine's context, so mic times and click times share one clock. */
   readonly mic: Mic
+  /**
+   * The context's clock and the latencies the browser reports for it, seconds. Creates the
+   * context if there isn't one yet (unlock() it from a gesture for outputLatency to fill in).
+   */
+  timing(): AudioTiming
+}
+
+/** A reading of the engine's AudioContext clock and reported latencies, seconds. */
+export interface AudioTiming {
+  currentTime: number
+  /** Output latency as the browser reports it; 0 when it reports nothing (or not yet). */
+  outputLatency: number
+  /** The context's own processing latency; 0 when unreported. */
+  baseLatency: number
+  sampleRate: number
 }
 
 export interface Drone {
@@ -121,8 +136,12 @@ export interface Looper {
   setSemitones(semitones: number): void
   /** Clamped to EAR_LIMITS.cents. */
   setCents(cents: number): void
-  /** Start looping from the region's start. Call from a gesture. */
-  play(): void
+  /**
+   * Start looping from the region's start. Call from a gesture. Returns the context time the
+   * region's start is booked to play (before output latency), or null when nothing is rendered
+   * yet (sound then starts when the first render lands).
+   */
+  play(): number | null
   /** Fade out and stop. */
   stop(): void
   /**

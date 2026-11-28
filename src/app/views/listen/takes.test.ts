@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { RecordingAnalysis } from '../../../audio/ear/analysis.ts'
+import type { RecordingAnalysis } from '../../../audio/index.ts'
 import { correctionCents, summarize, tuningText } from './match.ts'
 import {
   DEFAULT_LATENCY_S,

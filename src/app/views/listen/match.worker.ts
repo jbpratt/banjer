@@ -1,5 +1,5 @@
 // Runs the recording matcher off the main thread, reporting progress as it goes.
-import { analysisSteps } from '../../../audio/ear/analysis.ts'
+import { analysisSteps } from '../../../audio/index.ts'
 import type { MatchReply, MatchRequest } from './matchRunner.ts'
 
 // tsconfig has the DOM lib, not WebWorker; this is the slice of the worker scope we use.

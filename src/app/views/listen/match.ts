@@ -1,5 +1,5 @@
 // Pure wording and links for the recording matcher's result.
-import type { KeyCandidate, MatchMode, RecordingAnalysis } from '../../../audio/ear/analysis.ts'
+import type { KeyCandidate, MatchMode, RecordingAnalysis } from '../../../audio/index.ts'
 import { describeSetup, keyName, MODES, prettyNote, setupsFor } from '../../../theory/index.ts'
 import type { JamSetup, SpelledNote } from '../../../theory/index.ts'
 import { formatRoute } from '../../routes.ts'
