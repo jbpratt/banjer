@@ -1,0 +1,282 @@
+/* Tabs: the library, the import box, and the Original strip. Follows Listen's source box. */
+
+.page {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 56rem;
+  margin-inline: auto;
+}
+
+.head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* ── Import: open, drop, link ─────────────────────────────────────────── */
+.source {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+/* Dropping: a solid outline and the accent band (not color alone: the border style changes). */
+.source[data-over] {
+  border-style: solid;
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-soft);
+}
+
+.sourceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.link summary {
+  min-height: var(--hit-target);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--hit-target);
+}
+
+.urlForm {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: var(--font-weight-semibold);
+}
+
+.urlRow {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-weight: var(--font-weight-regular);
+}
+
+.button,
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  font-weight: var(--font-weight-semibold);
+}
+
+.remove {
+  min-width: var(--hit-target);
+  padding-inline: 0;
+  font-size: var(--font-size-lg);
+  line-height: 1;
+}
+
+.button:hover,
+.remove:hover {
+  background: var(--color-surface-sunken);
+}
+
+.status {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Empty, it takes no room: cancel the grid gap above it. */
+.status:empty {
+  margin-block-start: calc(-1 * var(--space-4));
+}
+
+.notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-status-shaky);
+  background: var(--color-status-shaky-soft);
+  font-size: var(--font-size-sm);
+}
+
+/* ── Rows ─────────────────────────────────────────────────────────────── */
+.rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) 1fr auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-border);
+}
+
+.row[data-failed] {
+  border-inline-start: 3px solid var(--color-status-lost);
+  background: var(--color-status-lost-soft);
+}
+
+.tabTitle,
+.fileName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tabTitle {
+  font-family: var(--font-serif);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-ink);
+}
+
+.fileName {
+  font-weight: var(--font-weight-semibold);
+}
+
+.rowBody {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.rowNotes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.rowError {
+  font-size: var(--font-size-sm);
+}
+
+.warn {
+  font-weight: var(--font-weight-semibold);
+}
+
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-status-lost);
+  background: var(--color-status-lost-soft);
+}
+
+@media (max-width: 37.5em) {
+  .row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .rowBody {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* ── Original: the printed line, from the PDF ─────────────────────────── */
+.original {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* It scrolls sideways when the line is wider than the screen (phones). */
+.strip {
+  overflow-x: auto;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  /* A facsimile: light paper in both themes. */
+  background: #fff;
+}
+
+.paper {
+  position: relative;
+  margin-inline: auto;
+}
+
+.paper canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.box {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.box:hover {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.box[data-loop] {
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.box[data-current] {
+  outline: 2px solid var(--color-accent-strong);
+  outline-offset: 0;
+}
+
+.boxLabel {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: -2px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--color-accent-strong);
+  color: var(--color-on-accent);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .box[data-current] {
+    outline-color: Highlight;
+  }
+}
