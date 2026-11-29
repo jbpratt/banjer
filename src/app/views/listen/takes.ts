@@ -51,7 +51,8 @@ export function createContextClock(window = 200): ContextClock {
 
 // ── Latency ───────────────────────────────────────────────────────────────
 
-export type LatencyKind = 'measured' | 'estimated' | 'default'
+/** 'none': a take recorded with no cue (no loop, no count-in), so there's nothing to line up. */
+export type LatencyKind = 'measured' | 'estimated' | 'default' | 'none'
 
 export interface LatencyChoice {
   seconds: number
@@ -293,7 +294,7 @@ export function parseTakeMeta(v: unknown): TakeMeta | null {
     cents: num('cents') ?? 0,
     passes: num('passes') ?? 1,
     latencyMs: num('latencyMs') ?? 0,
-    latencyKind: lk === 'measured' || lk === 'estimated' ? lk : 'default',
+    latencyKind: lk === 'measured' || lk === 'estimated' || lk === 'none' ? lk : 'default',
     nudgeMs: Math.max(NUDGE_MS.min, Math.min(NUDGE_MS.max, num('nudgeMs') ?? 0)),
   }
 }

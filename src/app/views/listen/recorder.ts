@@ -61,6 +61,8 @@ export interface Recorder {
   recordLoop(looper: Looper, measuredMs: number | null): Promise<void>
   /** Count in one bar on the metronome, then record. Call from a gesture. */
   recordFree(config: MetronomeConfig, measuredMs: number | null): Promise<void>
+  /** Record from now: no loop, no count-in, nothing to line up. Call from a gesture. */
+  recordNow(): Promise<void>
   /** Stop and return the take (null if nothing was recorded). */
   stop(): CapturedTake | null
   /** Stop without keeping anything. */
@@ -84,6 +86,8 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
     semitones: number
     cents: number
     measuredMs: number | null
+    /** No cue sounded (recordNow): the take starts where recording did, with no latency shift. */
+    cueless?: boolean
     latencies: number[]
     maxFrames: number
   } | null = null
@@ -118,7 +122,7 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
     if (!keep || !r || r.cue === null) return null
     const outLat = r.kind === 'loop' ? median(r.latencies) : lastOutputLatency
     if (r.kind === 'loop' && outLat !== null) lastOutputLatency = outLat
-    const latency = chooseLatency(r.measuredMs, outLat)
+    const latency: LatencyChoice = r.cueless ? { seconds: 0, kind: 'none' } : chooseLatency(r.measuredMs, outLat)
     const start = takeStartFrame(r.cue, latency.seconds, rate)
     const recorded = chunksEnd(got) - start
     if (recorded <= rate * 0.2) return null
@@ -306,6 +310,31 @@ export function createRecorder(engine: AudioEngine, onAutoStop: (take: CapturedT
         else if (r.cue !== null && status.phase !== 'recording') set({ phase: 'recording', beat: null })
       })
       cleanups.push(offTick)
+    },
+
+    async recordNow() {
+      if (run) return
+      const myGen = ++gen
+      run = {
+        kind: 'free',
+        looper: null,
+        cue: null,
+        region: null,
+        speed: 1,
+        semitones: 0,
+        cents: 0,
+        measuredMs: null,
+        cueless: true,
+        latencies: [],
+        maxFrames: maxFrames(),
+      }
+      set({ ...IDLE, phase: 'starting' })
+      const clock = await openMic(myGen)
+      if (!clock || !run) return
+      // The newest mic block's end: everything the mic hears from here is the take.
+      const last = chunks.at(-1)
+      run.cue = last ? (last.startFrame + last.samples.length) / rate : engine.timing().currentTime
+      set({ phase: 'recording', seconds: 0 })
     },
 
     stop: () => finish(true),

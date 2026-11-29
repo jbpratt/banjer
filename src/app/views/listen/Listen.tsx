@@ -24,7 +24,7 @@ import {
 import type { ListenLink, LoopStore, SeenLink, Source } from './listen.ts'
 import styles from './Listen.module.css'
 import { Matcher } from './Matcher.tsx'
-import { Takes } from './Takes.tsx'
+import { SCRATCH_KEY, Takes } from './Takes.tsx'
 import { Waveform } from './Waveform.tsx'
 
 const LOOPS_KEY = 'banjer:loops'
@@ -244,11 +244,13 @@ export function Listen({ route, nav }: Props) {
     <section className={styles.page} aria-labelledby="listen-title">
       <header className={styles.head}>
         <h1 id="listen-title">Listen</h1>
-        <p className={styles.muted}>Slow a recording down and loop a part, to learn it by ear.</p>
+        <p className={styles.muted}>Slow a recording down and loop a part, to learn it by ear, or just record yourself.</p>
       </header>
 
       <div
         className={styles.source}
+        // Loading a new recording mid-take would drop the take.
+        inert={recording}
         data-over={dragOver || undefined}
         onDragOver={(e) => {
           e.preventDefault()
@@ -474,6 +476,9 @@ export function Listen({ route, nav }: Props) {
             )}
           </div>
         </>
+      )}
+      {!(ready && samples && source) && (
+        <Takes key={SCRATCH_KEY} looper={null} state={null} sourceKey={SCRATCH_KEY} sourceName="Banjer" onRecording={setRecording} />
       )}
     </section>
   )

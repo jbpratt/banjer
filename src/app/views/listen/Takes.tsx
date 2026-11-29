@@ -7,6 +7,7 @@ import { createRecorder } from './recorder.ts'
 import type { CapturedTake, RecorderStatus } from './recorder.ts'
 import { deleteTake, listSourceTakes, listTakes, loadPcm, saveTake, updateTakeMeta } from './takeStore.ts'
 import {
+  MAX_TAKE_S,
   NUDGE_MS,
   TAKES_PER_LOOP,
   balanceLevels,
@@ -27,9 +28,17 @@ import { formatTime, signed } from './listen.ts'
 import styles from './Listen.module.css'
 import { TakeWaves } from './TakeWaves.tsx'
 
+/** Where takes recorded with no recording loaded live. */
+export const SCRATCH_KEY = 'scratch'
+
+type Mode = 'loop' | 'free' | 'now'
+
+const MODE_TEXT: Record<Mode, string> = { loop: 'Over the loop', free: 'After a count-in', now: 'Just record' }
+
 interface Props {
-  looper: Looper
-  state: LooperState
+  /** The loaded recording's looper and state; null with nothing loaded (scratch takes). */
+  looper: Looper | null
+  state: LooperState | null
   sourceKey: string
   sourceName: string
   /** Recording is on: the view locks the loop's settings, which the take must match. */
@@ -40,6 +49,7 @@ const LATENCY_TEXT: Record<LatencyKind, string> = {
   measured: 'measured',
   estimated: 'estimated from the output latency; measure it for a tighter fit',
   default: 'a guess; measure it for a tighter fit',
+  none: 'nothing to line up with',
 }
 
 /** Loaded audio for the selected take. */
@@ -58,13 +68,15 @@ function useRecorder(onAuto: (t: CapturedTake | null) => void) {
 }
 
 /**
- * Record yourself over the loop (or free, after a bar of count-in), hear it back against the
- * source, line it up, export it. Takes are scratch, kept per loop in this browser.
+ * Record yourself over the loop (or after a bar of count-in, or just from now), hear it back
+ * against the source, line it up, export it. Takes are scratch, kept per loop in this browser;
+ * with no recording loaded they're kept under SCRATCH_KEY.
  */
 export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }: Props) {
   const ids = { title: useId(), balance: useId(), nudge: useId() }
   const settings = useSettings()
-  const [mode, setMode] = useState<'loop' | 'free'>('loop')
+  const modes: readonly Mode[] = looper && st ? ['loop', 'free', 'now'] : ['now', 'free']
+  const [mode, setMode] = useState<Mode>(modes[0]!)
   const [takes, setTakes] = useState<TakeMeta[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -77,8 +89,8 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
   const unsaved = useRef(new Map<string, Int16Array>())
   const [player, setPlayer] = useState<Looper | null>(null)
 
-  const loopKey = takeLoopKey(sourceKey, st.region)
   const freeKey = takeLoopKey(sourceKey, null)
+  const loopKey = st ? takeLoopKey(sourceKey, st.region) : freeKey
 
   // The take player: a second looper on the same context, released on the way out.
   useEffect(() => {
@@ -86,7 +98,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
     setPlayer(l)
     return () => {
       l.dispose()
-      looper.setLevel(1)
+      looper?.setLevel(1)
     }
   }, [looper])
 
@@ -108,8 +120,8 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
 
   const stopPlayback = useCallback(() => {
     player?.stop()
-    looper.stop()
-    looper.setLevel(1)
+    looper?.stop()
+    looper?.setLevel(1)
     setPlaying(null)
   }, [player, looper])
 
@@ -147,12 +159,12 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
 
   // Someone stopped the loop (its own button, a new file): stop the take with it.
   useEffect(() => {
-    if ((playing === 'source' || playing === 'both') && !st.playing) {
+    if ((playing === 'source' || playing === 'both') && !st?.playing) {
       player?.stop()
-      looper.setLevel(1)
+      looper?.setLevel(1)
       setPlaying(null)
     }
-  }, [playing, st.playing, player, looper])
+  }, [playing, st?.playing, player, looper])
 
   const keep = useCallback(
     async (t: CapturedTake | null) => {
@@ -206,7 +218,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
     onRecording(true)
   }, [status.phase, onRecording])
 
-  const tooLong = mode === 'loop' ? loopTakeProblem(st.region, st.speed) : null
+  const tooLong = mode === 'loop' && st ? loopTakeProblem(st.region, st.speed) : null
   const full = takes.filter((t) => t.loop === (mode === 'loop' ? loopKey : freeKey)).length >= TAKES_PER_LOOP
 
   const record = () => {
@@ -214,7 +226,9 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
     setNote(null)
     setConfirm(null)
     const measured = measuredLatencyMs(settings)
-    if (mode === 'loop') void rec.recordLoop(looper, measured)
+    if (mode === 'loop') {
+      if (looper) void rec.recordLoop(looper, measured)
+    } else if (mode === 'now') void rec.recordNow()
     else {
       const m = settings.metronome
       void rec.recordFree({ bpm: m.bpm, beatsPerBar: m.beatsPerBar, subdivision: m.subdivision, accent: m.accent }, measured)
@@ -230,7 +244,8 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
     if (!t || !player || !win) return
     stopPlayback()
     void getEngine().unlock().catch(() => {})
-    if (how !== 'take' && t.region) {
+    if (how !== 'take' && !looper) return
+    if (how !== 'take' && looper && t.region) {
       looper.setRegion(t.region.start, t.region.end)
       looper.setSpeed(t.speed)
       looper.setSemitones(t.semitones)
@@ -247,25 +262,25 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
       }
     }
     const lv = how === 'both' ? balanceLevels(balance) : { source: 1, take: 1 }
-    looper.setLevel(lv.source)
+    looper?.setLevel(lv.source)
     player.setLevel(lv.take)
     // Same task: both book their start on the same audio-clock instant.
     if (how !== 'source') player.play()
-    if (how !== 'take') looper.play()
+    if (how !== 'take') looper?.play()
     setPlaying(how)
   }
 
   useEffect(() => {
     if (playing !== 'both') return
     const lv = balanceLevels(balance)
-    looper.setLevel(lv.source)
+    looper?.setLevel(lv.source)
     player?.setLevel(lv.take)
   }, [balance, playing, looper, player])
 
   const position = useCallback(() => {
     if (!selectedMeta) return null
     if (playing === 'take' || playing === 'both') return player?.position() ?? null
-    if (playing === 'source' && selectedMeta.region) {
+    if (playing === 'source' && selectedMeta.region && looper) {
       const p = looper.position()
       return p === null ? null : (p - selectedMeta.region.start) / selectedMeta.speed
     }
@@ -312,9 +327,9 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
           ? `Recording ${formatTime(status.seconds)}`
           : ''
 
-  const sourceSamples = looper.samples()
+  const sourceSamples = looper?.samples() ?? null
   const waveSource =
-    selectedMeta?.region && sourceSamples
+    looper && selectedMeta?.region && sourceSamples
       ? { samples: sourceSamples, sampleRate: looper.sampleRate(), region: selectedMeta.region, passes: selectedMeta.passes }
       : null
 
@@ -325,7 +340,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
       </h2>
       <div className={styles.matchRow}>
         <div role="radiogroup" aria-label="Record" className={styles.segmented}>
-          {(['loop', 'free'] as const).map((v) => (
+          {modes.map((v) => (
             <button
               key={v}
               type="button"
@@ -335,7 +350,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
               disabled={busy}
               onClick={() => setMode(v)}
             >
-              {v === 'loop' ? 'Over the loop' : 'Free, after a count-in'}
+              {MODE_TEXT[v]}
             </button>
           ))}
         </div>
@@ -357,7 +372,9 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
       <p className={styles.muted}>
         {mode === 'loop'
           ? 'The loop restarts from A and you play along; the take keeps whole passes.'
-          : `One bar of clicks at ${settings.metronome.bpm} bpm, then play.`}{' '}
+          : mode === 'free'
+            ? `One bar of clicks at ${settings.metronome.bpm} bpm, then play.`
+            : `Recording starts as soon as the mic is on, up to ${MAX_TAKE_S} s.`}{' '}
         {full && `${TAKES_PER_LOOP} takes is the most per loop: delete one to record another.`}
         {tooLong}
       </p>
@@ -403,7 +420,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
                   className={styles.chip}
                   disabled={busy || !t.region}
                   onClick={() => {
-                    if (!t.region) return
+                    if (!t.region || !looper) return
                     stopPlayback()
                     looper.setRegion(t.region.start, t.region.end)
                     setSelected(t.id)
@@ -443,6 +460,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
             playing={playing !== null}
           />
           <div className={styles.matchRow}>
+            {looper && (
             <div role="radiogroup" aria-label="Play back" className={styles.segmented}>
               {(['take', 'source', 'both'] as const).map((v) => (
                 <button
@@ -461,6 +479,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
                 </button>
               ))}
             </div>
+            )}
             <button
               type="button"
               className={styles.play}
@@ -493,6 +512,8 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
               </span>
             </div>
           )}
+          {selectedMeta.latencyKind !== 'none' && (
+          <>
           <div className={styles.balance}>
             <label htmlFor={ids.nudge}>Line up</label>
             <input
@@ -514,6 +535,8 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
             Lined up for {selectedMeta.latencyMs} ms of round-trip latency ({LATENCY_TEXT[selectedMeta.latencyKind]}). If the take
             sounds late, slide Line up right.
           </p>
+          </>
+          )}
           <div className={styles.linkRow}>
             <button type="button" className={styles.button} onClick={exportWav}>
               Export WAV
@@ -522,7 +545,7 @@ export function Takes({ looper, state: st, sourceKey, sourceName, onRecording }:
         </div>
       )}
       <p className={styles.muted}>
-        Takes stay in this browser with this loop, and the browser may clear them (Safari does after a few weeks). Export a take
+        {looper ? 'Takes stay in this browser with this loop' : 'Takes stay in this browser'}, and the browser may clear them (Safari does after a few weeks). Export a take
         to keep it.
       </p>
     </section>

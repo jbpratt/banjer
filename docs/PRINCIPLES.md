@@ -81,7 +81,8 @@ quality. Claude extends it as the learner's theory grows.
   facts against what the app expects (the tuning, the chord on screen, the click). No scores,
   streaks, or history; drill results last for the session only.
 - **Takes and loops are scratch.** A recording or a loop belongs to the thing it was made for,
-  with no dates or stats, so it never becomes a practice log. Export a take to keep it.
+  with no dates or stats, so it never becomes a practice log. Takes recorded with nothing
+  loaded (Listen's "Just record") sit on Listen's empty page. Export a take to keep it.
 - **Hand-rolled DSP.** Pitch, onsets, time-stretch and resampling are pure, Node-tested code in
   `src/audio`. No GPL/LGPL audio libraries and no ML runtime.
 

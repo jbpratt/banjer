@@ -177,6 +177,9 @@ describe('take storage keys', () => {
     expect(m.kind).toBe('loop')
     expect(Object.keys(m).some((k) => /date|time|score|count/i.test(k))).toBe(false)
     expect(parseTakeMeta({ ...good, region: null })!.kind).toBe('free')
+    // A just-recorded take has nothing to line up with, and keeps saying so.
+    expect(parseTakeMeta({ ...good, region: null, latencyKind: 'none' })!.latencyKind).toBe('none')
+    expect(parseTakeMeta({ ...good, latencyKind: 'bogus' })!.latencyKind).toBe('default')
     expect(parseTakeMeta({ ...good, id: 3 })).toBeNull()
     expect(parseTakeMeta('x')).toBeNull()
   })
