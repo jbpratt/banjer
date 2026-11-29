@@ -49,3 +49,26 @@ export function inBlocks<T>(x: Float32Array, block: number, push: (samples: Floa
   for (let i = 0; i < x.length; i += block) out.push(...push(x.subarray(i, Math.min(x.length, i + block)), offset + i))
   return out
 }
+
+/**
+ * A plain additive note with a banjo's decay (a fast drop, then a ring) and a weak fundamental
+ * (`fundamental` × the 2nd partial), the way a small mic hears a low string. `peak` is roughly
+ * its loudest sample. Placed at `atMs` in a buffer of `lengthMs`.
+ */
+export function harmonicNote(midi: Midi, sampleRate: number, opts: { peak?: number; fundamental?: number; atMs?: number; lengthMs?: number } = {}): Float32Array {
+  const { peak = 0.3, fundamental = 1, atMs = 200, lengthMs = 3000 } = opts
+  const f0 = 440 * 2 ** ((midi - 69) / 12)
+  const out = new Float32Array(Math.round((lengthMs / 1000) * sampleRate))
+  const at = Math.round((atMs / 1000) * sampleRate)
+  const amps = [fundamental, 1, 0.8, 0.6, 0.5, 0.35, 0.3, 0.2, 0.15, 0.1]
+  amps.forEach((a, i) => {
+    const k = i + 1
+    const w = (2 * Math.PI * k * f0) / sampleRate
+    const ring = 0.9 / Math.sqrt(k)
+    for (let n = at; n < out.length; n++) {
+      const t = (n - at) / sampleRate
+      out[n]! += ((peak * a) / 3) * (0.6 * Math.exp(-t / 0.08) + 0.4 * Math.exp(-t / ring)) * Math.sin(w * (n - at) + 1.7 * k)
+    }
+  })
+  return out
+}

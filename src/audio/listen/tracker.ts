@@ -101,10 +101,19 @@ export interface PitchTrackOptions {
   /** Search range without a target. Defaults 40–88 (E2–E6). */
   minMidi?: Midi
   maxMidi?: Midi
-  /** Readings below this clarity are dropped. Default 0.85. */
+  /** A note starts on a reading at least this clear. Default 0.8. */
   minClarity?: number
-  /** Frames quieter than this are dropped, dBFS. Default −55. */
+  /** Once it sounds, readings near its pitch need only this clarity (a decaying string). Default 0.6. */
+  holdClarity?: number
+  /** Frames quieter than this never count, dBFS. Default −80. */
   minDb?: number
+  /**
+   * A note starts on a window at least this far above the room's noise floor (tracked from the
+   * quietest recent windows), dB; it carries on down to 6 dB less. Default 12. A fixed level
+   * gate doesn't work with the mic's auto gain off: a laptop mic hears a banjo at −30 dBFS or
+   * less, and it decays out of any fixed gate within a few hundred ms.
+   */
+  snrDb?: number
   /**
    * Readings are held off until windows start this long after a pluck (pick noise, head thump,
    * the fast early decay), ms. Default 70. Full-band attacks such as metronome clicks only void
@@ -134,13 +143,21 @@ export interface PitchTracker {
 const CLICK_S = 0.04
 /** About 21 ms between readings. */
 const PITCH_HOP_S = 0.0213
+/** Failed windows tolerated inside a sounding note before it counts as stopped (~65 ms). */
+const DROPOUT_WINDOWS = 3
+/** A carrying-on reading must be within this of the note's last reading, semitones. */
+const HOLD_SPAN = 0.6
+/** The noise floor follows quieter windows at once and rises this fast, dB per second. */
+const FLOOR_RISE_DB_S = 3
 
 export function createPitchTracker(sampleRate: number, opts: PitchTrackOptions = {}): PitchTracker {
   const range = opts.rangeSemitones ?? 7
   const minMidi = opts.target !== undefined ? opts.target - range : (opts.minMidi ?? 40)
   const maxMidi = opts.target !== undefined ? opts.target + range : (opts.maxMidi ?? 88)
-  const minClarity = opts.minClarity ?? 0.85
-  const minDb = opts.minDb ?? -55
+  const minClarity = opts.minClarity ?? 0.8
+  const holdClarity = opts.holdClarity ?? 0.6
+  const minDb = opts.minDb ?? -80
+  const snrDb = opts.snrDb ?? 12
   const holdOff = Math.round(((opts.holdOffMs ?? 70) / 1000) * sampleRate)
   const clickSpan = Math.round(CLICK_S * sampleRate)
   const size = Math.max(minFrameFor(minMidi, sampleRate), Math.round(0.0427 * sampleRate))
@@ -159,8 +176,12 @@ export function createPitchTracker(sampleRate: number, opts: PitchTrackOptions =
   const lag = Math.max(onsets.delayFrames, clicks.delayFrames) + 256
   const history = new SampleHistory(size + lag + hop * 4)
   let lastOnset = -Infinity
+  const floorRise = FLOOR_RISE_DB_S * PITCH_HOP_S
   let nextEnd: number | null = null
-  let sounding = false
+  /** The sounding note's last reading (fractional MIDI), or null in silence. */
+  let last: number | null = null
+  let misses = 0
+  let floor: number | null = null
 
   function reset(): void {
     onsets.reset()
@@ -170,7 +191,9 @@ export function createPitchTracker(sampleRate: number, opts: PitchTrackOptions =
     for (const f of filter) f.reset()
     lastOnset = -Infinity
     nextEnd = null
-    sounding = false
+    last = null
+    misses = 0
+    floor = null
   }
 
   return {
@@ -190,22 +213,35 @@ export function createPitchTracker(sampleRate: number, opts: PitchTrackOptions =
         recentClicks = recentClicks.filter((c) => c + clickSpan > from - hop)
         const frame = history.read(from, nextEnd)
         if (!frame) continue
-        let reading: PitchReading | null = null
         const db = toDb(rms(frame))
-        // Hold off while an attack is in (or just before) the window.
-        const attack = lastOnset > from - holdOff && lastOnset < nextEnd
         // A click-voided window is just skipped: the note is still there, so no null either.
         if (recentClicks.some((c) => c < nextEnd! && c + clickSpan > from)) continue
-        if (!attack && db >= minDb) {
+        // Digital silence (−∞ dB) floors at −120 so the floor can still rise.
+        const level = Math.max(-120, db)
+        floor = floor === null || level < floor ? level : floor + floorRise
+        // Hold off while an attack is in (or just before) the window: a new pluck ends the note.
+        if (lastOnset > from - holdOff && lastOnset < nextEnd) {
+          if (last !== null) out.push(null)
+          last = null
+          misses = 0
+          continue
+        }
+        const holding = last !== null
+        const gate = Math.max(minDb, floor + snrDb - (holding ? 6 : 0))
+        let reading: PitchReading | null = null
+        if (db >= gate) {
           const p = detectPitch(frame, sampleRate, { minMidi, maxMidi })
-          if (p && p.clarity >= minClarity) reading = { frame: from + size / 2, hz: p.hz, midi: p.midi, clarity: p.clarity, db }
+          const ok = p && (p.clarity >= minClarity || (holding && p.clarity >= holdClarity && Math.abs(p.midi - last!) <= HOLD_SPAN))
+          if (ok) reading = { frame: from + size / 2, hz: p.hz, midi: p.midi, clarity: p.clarity, db }
         }
         if (reading) {
           out.push(reading)
-          sounding = true
-        } else if (sounding) {
+          last = reading.midi
+          misses = 0
+        } else if (last !== null && ++misses >= DROPOUT_WINDOWS) {
           out.push(null)
-          sounding = false
+          last = null
+          misses = 0
         }
       }
       return out

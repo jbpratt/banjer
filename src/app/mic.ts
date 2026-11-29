@@ -84,8 +84,11 @@ export function rawInputWarning(settings: MicSettings | null): string | null {
 
 /** The level meter's floor, dBFS. */
 export const LEVEL_FLOOR_DB = -70
-/** Below this the pitch tracker ignores the input (its `minDb` default). */
-export const LEVEL_GATE_DB = -55
+/**
+ * The meter's "quiet" mark, a rough guide only: the pitch tracker gates on the room's own noise
+ * floor (a note 12 dB above it), not a fixed level.
+ */
+export const LEVEL_GATE_DB = -62
 
 /** RMS level of a block in dBFS, floored at LEVEL_FLOOR_DB. */
 export function blockDb(samples: ArrayLike<number>): number {
