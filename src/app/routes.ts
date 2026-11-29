@@ -3,6 +3,8 @@ import type { TuningId } from '../domain/types.ts'
 import { MODE_IDS, TUNINGS } from '../theory/index.ts'
 import type { ModeId } from '../theory/index.ts'
 import { parseCapo } from './settings.ts'
+import { formatTabQuery, parseTabQuery } from './views/tabs/tabs.ts'
+import type { TabQuery } from './views/tabs/tabTypes.ts'
 
 export type ExploreMode = 'chords' | 'keys' | 'scales'
 const EXPLORE_MODES: readonly ExploreMode[] = ['chords', 'keys', 'scales']
@@ -21,6 +23,11 @@ export type Route =
   | { view: 'listen'; query?: string }
   /** The tuner and the mic drills: `#/tune`, `#/tune/notes`, `#/tune/echo`. */
   | { view: 'tune'; mode?: TuneMode }
+  /**
+   * The tab library (`#/tabs`), a link import (`#/tabs?src=<pdf url>`), or a tab by id or
+   * slug with a link's settings (`#/tabs/greasy-coat?speed=0.7&semi=2&loop=B&at=5`).
+   */
+  | { view: 'tabs'; id?: string; src?: string; query?: TabQuery }
   | { view: 'settings' }
   | { view: 'gallery' }
 
@@ -66,6 +73,18 @@ export function parseRoute(hash: string): Route {
       const mode = TUNE_MODES.find((m) => m !== 'tuner' && m === a)
       return mode ? { view: 'tune', mode } : { view: 'tune' }
     }
+    case 'tabs': {
+      const id = seg(a)
+      // The whole rest, as for Listen: a src link may carry its own '?'.
+      const q = hash.indexOf('?')
+      const rest = q >= 0 ? hash.slice(q + 1) : ''
+      if (!id) {
+        const src = rest ? new URLSearchParams(rest).get('src') : null
+        return src ? { view: 'tabs', src } : { view: 'tabs' }
+      }
+      const tq = parseTabQuery(rest)
+      return { view: 'tabs', id, ...(tq ? { query: tq } : {}) }
+    }
     case 'listen': {
       // The whole rest: a link's audio URL may carry its own '?'.
       const q = hash.indexOf('?')
@@ -98,6 +117,11 @@ export function formatRoute(r: Route): string {
       return '#gallery'
     case 'tune':
       return r.mode && r.mode !== 'tuner' ? `#/tune/${r.mode}` : '#/tune'
+    case 'tabs': {
+      if (!r.id) return r.src ? `#/tabs?${new URLSearchParams({ src: r.src })}` : '#/tabs'
+      const q = r.query ? formatTabQuery(r.query) : ''
+      return `#/tabs/${encodeURIComponent(r.id)}${q ? `?${q}` : ''}`
+    }
     case 'listen':
       return r.query ? `#/listen?${r.query}` : '#/listen'
     case 'explore':
