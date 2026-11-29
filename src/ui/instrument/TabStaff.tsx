@@ -139,6 +139,8 @@ export function TabStaff({
   flags,
   onSeek,
   onSelect,
+  follow = false,
+  coveredTop,
   label,
   className,
 }: TabStaffProps) {
@@ -182,6 +184,27 @@ export function TabStaff({
     frame()
     return () => cancelAnimationFrame(raf)
   }, [playing, position, L, measures, reduced, cur])
+
+  // Page turns: when play moves onto a new line, bring that line to the top of what's visible
+  // (under anything covering the top), so the lines after it show below.
+  const followLine = playing && follow && cur ? cur.line : null
+  const coveredRef = useRef(coveredTop)
+  coveredRef.current = coveredTop
+  useEffect(() => {
+    if (followLine === null) return
+    const svg = svgRef.current
+    const line = L.lines[followLine]
+    if (!svg || !line) return
+    const top = svg.getBoundingClientRect().top + line.labelTop
+    const bottom = svg.getBoundingClientRect().top + line.stemBottom + M.footH
+    const covered = Math.max(0, coveredRef.current?.() ?? 0)
+    const gap = 8
+    // Already in place (or the whole line fits where it is and the next one shows too)? Leave it.
+    if (top >= covered && top <= covered + gap * 3) return
+    const lineH = bottom - top
+    if (top >= covered && bottom + lineH <= window.innerHeight) return
+    window.scrollBy({ top: top - covered - gap, behavior: reduced ? 'auto' : 'smooth' })
+  }, [followLine, L, M.footH, reduced])
 
   // ── Pointer: click to seek, drag or Shift-click to select measures ──────────
   const drag = useRef<{ from: number; x0: number; y0: number; hit: { measure: number; event: number | null }; moved: boolean } | null>(null)

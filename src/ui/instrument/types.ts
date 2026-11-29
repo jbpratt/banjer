@@ -167,6 +167,13 @@ export interface TabStaffProps {
    * the printed measure index and the tick within it.
    */
   position?: () => { measure: number; tick: number } | null
+  /**
+   * While playing, scroll the page so the playing line stays in view: each time play reaches
+   * a new line, that line moves to the top of the visible area (a page turn). Off when false.
+   */
+  follow?: boolean
+  /** Pixels covered at the top of the viewport (a sticky board), read when following. */
+  coveredTop?: () => number
   /** Looped measures, inclusive indices. */
   loop?: { from: number; to: number } | null
   /** A pending selection (dragging / Shift+arrows). */
