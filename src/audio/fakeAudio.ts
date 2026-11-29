@@ -3,14 +3,14 @@
 import { vi } from 'vitest'
 
 export class FakeParam {
-  events: { type: 'set' | 'target' | 'exp'; value: number; time: number }[] = []
+  events: { type: 'set' | 'target' | 'exp'; value: number; time: number; tau?: number }[] = []
   constructor(public value: number) {}
   setValueAtTime(value: number, time: number) {
     this.events.push({ type: 'set', value, time })
     return this
   }
-  setTargetAtTime(value: number, time: number) {
-    this.events.push({ type: 'target', value, time })
+  setTargetAtTime(value: number, time: number, tau: number) {
+    this.events.push({ type: 'target', value, time, tau })
     return this
   }
   exponentialRampToValueAtTime(value: number, time: number) {
@@ -46,6 +46,8 @@ export interface FakeBuffer {
   duration: number
   sampleRate: number
   key?: string
+  /** Samples, for an offline mixdown. */
+  data?: Float32Array
   copyToChannel(): void
 }
 
