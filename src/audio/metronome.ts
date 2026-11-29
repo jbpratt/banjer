@@ -146,7 +146,8 @@ export interface MetronomeInternal extends Metronome {
   /**
    * Take the click for an outside schedule: stops the free pulse (and revokes any other
    * lease). isRunning() stays true while it's held. `onRevoked` runs if start() or stop()
-   * takes it back.
+   * takes it back. A free pulse it interrupted picks up again, on its own grid and with any
+   * update() made meanwhile, when the lease is released (not when start() or stop() intervened).
    */
   lease(onRevoked: () => void): ClickLease
 }
@@ -181,6 +182,8 @@ export function createMetronome(graph: () => MetronomeGraph): MetronomeInternal 
   let timer: ReturnType<typeof setInterval> | null = null
   /** The lease currently held, if any. */
   let lent: { held: boolean; onRevoked: () => void } | null = null
+  /** The free pulse a lease interrupted, to pick up again on its grid when the lease is released. */
+  let suspended: PlanState | null = null
 
   function emit(tick: Tick | null): void {
     notify(listeners, tick)
@@ -272,6 +275,15 @@ export function createMetronome(graph: () => MetronomeGraph): MetronomeInternal 
     setTimeout(() => b.input.disconnect(), fade * 1000 + 250)
   }
 
+  /** Pick an interrupted free pulse up again on its own grid: the next click due, no burst of missed ones. */
+  function resume(saved: PlanState): void {
+    const g = graph()
+    const at = g.ctx.currentTime + START_OFFSET
+    plan = planTicks(saved, at, at).state
+    schedule()
+    timer = setInterval(schedule, WAKE_MS)
+  }
+
   /** End the current lease: silence its clicks, tell the holder if it didn't ask. */
   function endLease(revoked: boolean): void {
     const l = lent
@@ -280,6 +292,10 @@ export function createMetronome(graph: () => MetronomeGraph): MetronomeInternal 
     l.held = false
     lent = null
     emit(null)
+    // Given back by its holder: the free pulse it interrupted carries on.
+    const saved = suspended
+    suspended = null
+    if (!revoked && saved) resume(saved)
     if (revoked) {
       try {
         l.onRevoked()
@@ -291,9 +307,13 @@ export function createMetronome(graph: () => MetronomeGraph): MetronomeInternal 
 
   return {
     lease(onRevoked) {
+      // The free pulse to resume afterwards: the running one, or the one an earlier lease interrupted.
+      const saved = timer !== null ? plan : suspended
+      suspended = null
       endLease(true)
       const wasRunning = timer !== null
       halt()
+      suspended = saved
       if (wasRunning) emit(null)
       const l = { held: true, onRevoked }
       lent = l
@@ -313,6 +333,7 @@ export function createMetronome(graph: () => MetronomeGraph): MetronomeInternal 
     },
 
     start(config) {
+      suspended = null
       endLease(true)
       halt()
       const g = graph()
@@ -324,9 +345,11 @@ export function createMetronome(graph: () => MetronomeGraph): MetronomeInternal 
 
     update(config) {
       if (plan) plan = withUpdate(plan, config)
+      else if (suspended) suspended = withUpdate(suspended, config)
     },
 
     stop() {
+      suspended = null
       if (lent) return endLease(true)
       const wasRunning = timer !== null
       halt()
