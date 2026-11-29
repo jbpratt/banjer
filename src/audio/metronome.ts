@@ -128,6 +128,29 @@ export function renderClick(kind: ClickKind, sampleRate: number): Float32Array<A
   return out
 }
 
+/**
+ * The click, lent to an outside schedule (a tab player's count-in and click). Clicks go on the
+ * metronome's bus with its sound, and are reported through onSchedule and onTick like its own.
+ */
+export interface ClickLease {
+  /** Book one click. Ignored once released. */
+  book(click: PlannedTick): void
+  /** Fade any booked clicks, report null to onSchedule and onTick, give the click back. Idempotent. */
+  release(): void
+  /** False once released, here or by the metronome's own start()/stop(). */
+  readonly held: boolean
+}
+
+/** The engine's side of the metronome: it hands lease() to tab players. */
+export interface MetronomeInternal extends Metronome {
+  /**
+   * Take the click for an outside schedule: stops the free pulse (and revokes any other
+   * lease). isRunning() stays true while it's held. `onRevoked` runs if start() or stop()
+   * takes it back.
+   */
+  lease(onRevoked: () => void): ClickLease
+}
+
 /** What the metronome needs from the engine: its context and the node feeding the master mix. */
 export interface MetronomeGraph {
   ctx: AudioContext
@@ -148,7 +171,7 @@ function stopAt(src: AudioScheduledSourceNode, time: number): void {
 }
 
 /** The click track. `graph` is called lazily, on the first start(). */
-export function createMetronome(graph: () => MetronomeGraph): Metronome {
+export function createMetronome(graph: () => MetronomeGraph): MetronomeInternal {
   const listeners = new Set<(tick: Tick | null) => void>()
   const scheduled = new Set<(click: ScheduledClick | null) => void>()
   const tickTimers = new Set<ReturnType<typeof setTimeout>>()
@@ -156,6 +179,8 @@ export function createMetronome(graph: () => MetronomeGraph): Metronome {
   let bus: Bus | null = null
   let plan: PlanState | null = null
   let timer: ReturnType<typeof setInterval> | null = null
+  /** The lease currently held, if any. */
+  let lent: { held: boolean; onRevoked: () => void } | null = null
 
   function emit(tick: Tick | null): void {
     notify(listeners, tick)
@@ -226,11 +251,11 @@ export function createMetronome(graph: () => MetronomeGraph): Metronome {
     for (const t of ticks) book(g, b, t)
   }
 
-  /** Silence everything booked and forget the plan. */
+  /** Silence everything booked and forget the plan (or the lease's clicks). */
   function halt(): void {
     if (timer !== null) clearInterval(timer)
     timer = null
-    if (plan) notify(scheduled, null)
+    if (plan || lent) notify(scheduled, null)
     plan = null
     for (const id of tickTimers) clearTimeout(id)
     tickTimers.clear()
@@ -247,8 +272,48 @@ export function createMetronome(graph: () => MetronomeGraph): Metronome {
     setTimeout(() => b.input.disconnect(), fade * 1000 + 250)
   }
 
+  /** End the current lease: silence its clicks, tell the holder if it didn't ask. */
+  function endLease(revoked: boolean): void {
+    const l = lent
+    if (!l) return
+    halt()
+    l.held = false
+    lent = null
+    emit(null)
+    if (revoked) {
+      try {
+        l.onRevoked()
+      } catch (e) {
+        console.error(e)
+      }
+    }
+  }
+
   return {
+    lease(onRevoked) {
+      endLease(true)
+      const wasRunning = timer !== null
+      halt()
+      if (wasRunning) emit(null)
+      const l = { held: true, onRevoked }
+      lent = l
+      return {
+        book(click) {
+          if (!l.held) return
+          const g = graph()
+          book(g, ensureBus(g), click)
+        },
+        release() {
+          if (lent === l) endLease(false)
+        },
+        get held() {
+          return l.held
+        },
+      }
+    },
+
     start(config) {
+      endLease(true)
       halt()
       const g = graph()
       if (g.ctx.state !== 'running') void g.ctx.resume().catch(() => {})
@@ -262,13 +327,14 @@ export function createMetronome(graph: () => MetronomeGraph): Metronome {
     },
 
     stop() {
+      if (lent) return endLease(true)
       const wasRunning = timer !== null
       halt()
       if (wasRunning) emit(null)
     },
 
     isRunning() {
-      return timer !== null
+      return timer !== null || lent !== null
     },
 
     onTick(fn) {

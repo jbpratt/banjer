@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAudioEngine } from './engine.ts'
-import { initialPlan, planTicks, renderClick, withUpdate, type PlanState, type PlannedTick } from './metronome.ts'
+import { createMetronome, initialPlan, planTicks, renderClick, withUpdate, type PlanState, type PlannedTick } from './metronome.ts'
 import { TONE } from './tone.ts'
 import type { MetronomeConfig, ScheduledClick, Tick } from './types.ts'
 
@@ -335,5 +335,91 @@ describe('metronome wiring', () => {
     seen.length = 0
     await advance(ctx, 120)
     expect(seen[0]).toEqual({ beat: 0, sub: 0 })
+  })
+
+  describe('lease (a tab player borrowing the click)', () => {
+    const setup = () => {
+      const ctx = new FakeContext()
+      const destination = new FakeNode()
+      const m = createMetronome(() => ({ ctx: ctx as unknown as AudioContext, destination: destination as unknown as AudioNode }))
+      const ticks: (Tick | null)[] = []
+      const booked: (ScheduledClick | null)[] = []
+      m.onTick((t) => ticks.push(t))
+      m.onSchedule((c) => booked.push(c))
+      return { ctx, m, ticks, booked }
+    }
+    const click = (time: number, beat = 0): PlannedTick => ({ time, beat, sub: 0, kind: beat === 0 ? 'accent' : 'beat' })
+
+    it('books on the metronome bus, reported exactly, and counts as running', async () => {
+      const { ctx, m, ticks, booked } = setup()
+      const lease = m.lease(() => {})
+      expect(m.isRunning()).toBe(true)
+      lease.book(click(0.1))
+      lease.book(click(0.6, 1))
+      expect(ctx.started.map((s) => s.startAt)).toEqual([0.1, 0.6])
+      expect(ctx.started[0]!.buffer!.length).toBe(renderClick('accent', 48000).length)
+      expect(booked).toEqual([
+        { time: 0.1, beat: 0, sub: 0 },
+        { time: 0.6, beat: 1, sub: 0 },
+      ])
+      await advance(ctx, 200) // heard at 0.1 + 0.02 output latency
+      expect(ticks).toEqual([{ beat: 0, sub: 0 }])
+    })
+
+    it('stops the free pulse, and start() takes the click back', async () => {
+      const { ctx, m, booked } = setup()
+      m.start(cfg({ bpm: 120 }))
+      await advance(ctx, 100)
+      const free = ctx.started.length
+      let revoked = 0
+      const lease = m.lease(() => revoked++)
+      expect(booked.at(-1)).toBeNull() // the free pulse's booked clicks are cancelled
+      await advance(ctx, 1000)
+      expect(ctx.started.length).toBe(free)
+      m.update(cfg({ bpm: 60 })) // no-op while leased
+      expect(m.isRunning()).toBe(true)
+      m.start(cfg({ bpm: 120 }))
+      expect([revoked, lease.held]).toEqual([1, false])
+      lease.book(click(5))
+      expect(ctx.started.some((s) => s.startAt === 5)).toBe(false)
+      await advance(ctx, 600)
+      expect(ctx.started.length).toBeGreaterThan(free)
+    })
+
+    it('stop() takes it back and reports null', () => {
+      const { m, ticks, booked } = setup()
+      let revoked = 0
+      const lease = m.lease(() => revoked++)
+      lease.book(click(0.5))
+      m.stop()
+      expect([revoked, lease.held, m.isRunning()]).toEqual([1, false, false])
+      expect(booked.at(-1)).toBeNull()
+      expect(ticks.at(-1)).toBeNull()
+    })
+
+    it('release() fades booked clicks, reports null once, and is idempotent', () => {
+      const { ctx, m, ticks, booked } = setup()
+      let revoked = 0
+      const lease = m.lease(() => revoked++)
+      lease.book(click(0.5))
+      ctx.currentTime = 0.2
+      lease.release()
+      const fade = TONE.metronome.stopFadeMs / 1000
+      expect(ctx.started[0]!.stopAt).toBeCloseTo(0.2 + fade, 9)
+      expect([revoked, lease.held, m.isRunning()]).toEqual([0, false, false])
+      const counts = [ticks.filter((t) => t === null).length, booked.filter((c) => c === null).length]
+      expect(counts).toEqual([1, 1])
+      lease.release()
+      m.stop()
+      expect([ticks.filter((t) => t === null).length, booked.filter((c) => c === null).length]).toEqual(counts)
+    })
+
+    it('a new lease revokes the old one', () => {
+      const { m } = setup()
+      let revoked = 0
+      const a = m.lease(() => revoked++)
+      const b = m.lease(() => {})
+      expect([revoked, a.held, b.held]).toEqual([1, false, true])
+    })
   })
 })
