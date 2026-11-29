@@ -202,7 +202,8 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     if (!tl || !prefs.loopOn) return null
     const l = prefs.loop ?? { part: 'all' }
     if ('part' in l) return partRange(tl, l.part) ?? tl.range
-    return loopIdx ? rangeForMeasures(tl, loopIdx.from, loopIdx.to) : null
+    // rangeForMeasures takes printed measure numbers, which is what the pref holds.
+    return loopIdx ? rangeForMeasures(tl, l.from, l.to) : null
   }, [tl, prefs.loopOn, prefs.loop, loopIdx])
 
   const staffLoop = prefs.loopOn ? (loopIdx ?? (tl ? loopMeasures(tl, loopRange ?? tl.range) : null)) : null
