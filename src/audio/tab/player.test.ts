@@ -178,7 +178,7 @@ describe('tab player', () => {
     expect(drone.stopAt).toBe(Infinity)
   })
 
-  it('articulates hammers (legato) and pulls (round), cutting the note before', async () => {
+  it('articulates hammers (legato) and pulls (pull), cutting the note before', async () => {
     const tl = tabOf([[ev(0, 48, [n(3, 0)]), ev(48, 48, [n(3, 2, { technique: 'hammer' })]), ev(96, 48, [n(3, 0, { technique: 'pull' })]), ev(144, 48, [n(1, 0, { muted: true })])]])
     const { player } = setup()
     player.load(tl)
@@ -186,7 +186,7 @@ describe('tab player', () => {
     player.play()
     await advance(ctx, 2000)
     const [strike, hammer, pull, dead] = notes()
-    expect([key(strike!), key(hammer!), key(pull!), key(dead!)]).toEqual(['bright:55', 'legato:57', 'round:55', 'round:62'])
+    expect([key(strike!), key(hammer!), key(pull!), key(dead!)]).toEqual(['bright:55', 'legato:57', 'pull:55', 'round:62'])
     expect([hammer!.amp.gain.value, pull!.amp.gain.value]).toEqual([TONE.tab.hammer.gain, TONE.tab.pull.gain])
     const tau = TONE.tab.cutMs / 1000 / 5
     expect(strike!.stopAt).toBeCloseTo(hammer!.startAt + tau * 10, 12)

@@ -2,9 +2,10 @@
  * Pre-rendered tone colors. Auditions use `bright`; the others are kept as timbre presets.
  * - bright: nail strike
  * - round: thumb flesh
- * - legato: left hand only, no pick transient
+ * - legato: left hand only, no pick transient (hammer-ons)
+ * - pull: the fretting finger flicking the string sideways (pull-offs): a small, dark flick
  */
-export type Variant = 'bright' | 'round' | 'legato'
+export type Variant = 'bright' | 'round' | 'legato' | 'pull'
 
 export interface VariantTone {
   /**
@@ -71,6 +72,8 @@ export const TONE = {
     bright: { pickPosition: 0.2, tilt: 0.7, softHz: 7000, snap: 0.25, plunk: 1, fadeInMs: 0 },
     round: { pickPosition: 0.28, tilt: 1, softHz: 2000, snap: 0.06, plunk: 0.8, fadeInMs: 0.8 },
     legato: { pickPosition: 0.35, tilt: 1.3, softHz: 1500, snap: 0, plunk: 0.1, fadeInMs: 6 },
+    // Flesh, not nail: a little flick (snap), a dark top, barely any pot thump, a quick fade-in.
+    pull: { pickPosition: 0.32, tilt: 1.25, softHz: 1600, snap: 0.04, plunk: 0.1, fadeInMs: 1.5 },
   } satisfies Record<Variant, VariantTone>,
 
   /** Release when re-sounding a pitch damps the one already ringing. */
@@ -90,8 +93,11 @@ export const TONE = {
     brushGain: 0.7,
     /** Hammer-on: left hand only, no pick transient. */
     hammer: { variant: 'legato' as Variant, gain: 0.55 },
-    /** Pull-off: the left finger plucks the string, a flesh sound. */
-    pull: { variant: 'round' as Variant, gain: 0.7 },
+    /**
+     * Pull-off: the fretting finger flicks the string. About 5 dB under a pick, with almost no
+     * pot thump: a full-level 'round' note here sounded like a second pick.
+     */
+    pull: { variant: 'pull' as Variant, gain: 0.5 },
     /** A slide with nothing ringing to glide from: a soft voice that scoops into the pitch. */
     scoop: { variant: 'legato' as Variant, gain: 0.6 },
     /** A dead (x) note: a short, soft thump. */

@@ -88,7 +88,7 @@ describe('engine: pluck cache by variant', () => {
     const engine = createAudioEngine({ renderer })
     engine.createTabPlayer().load(TL)
     const soon = calls.filter((c) => c.priority === 1).map((c) => `${c.variant}:${c.midi}`)
-    expect(soon.sort()).toEqual(['bright:55', 'bright:67', 'legato:57', 'round:55'])
+    expect(soon.sort()).toEqual(['bright:55', 'bright:67', 'legato:57', 'pull:55'])
     // Finishing the hammer's legato 57 doesn't give auditions a 57: they want bright.
     await finish((c) => c.variant === 'legato' && c.midi === 57)
     engine.audition([57])

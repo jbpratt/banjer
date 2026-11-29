@@ -46,7 +46,7 @@ function rms(x: Float32Array, from: number, to: number): number {
   return Math.sqrt(sum / (to - from))
 }
 
-const VARIANTS: Variant[] = ['bright', 'round', 'legato']
+const VARIANTS: Variant[] = ['bright', 'round', 'legato', 'pull']
 
 describe('renderPluck', () => {
   for (const sampleRate of [44100, 48000]) {
@@ -126,6 +126,8 @@ describe('renderPluck', () => {
     const bright = brightness(renderPluck(62, 'bright', 48000))
     expect(brightness(renderPluck(62, 'round', 48000))).toBeLessThan(bright)
     expect(brightness(renderPluck(62, 'legato', 48000))).toBeLessThan(bright)
+    // A pull-off is the fretting finger's flesh, darker than the thumb's round stroke.
+    expect(brightness(renderPluck(62, 'pull', 48000))).toBeLessThan(brightness(renderPluck(62, 'round', 48000)))
   })
 })
 

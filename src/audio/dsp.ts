@@ -16,7 +16,7 @@ export function mulberry32(seed: number): () => number {
   }
 }
 
-const VARIANT_SEED: Record<Variant, number> = { bright: 1, round: 2, legato: 3 }
+const VARIANT_SEED: Record<Variant, number> = { bright: 1, round: 2, legato: 3, pull: 4 }
 
 function seedFor(midi: Midi, variant: Variant): number {
   return Math.imul(Math.round(midi * 100) + 1, 0x9e3779b1) ^ Math.imul(VARIANT_SEED[variant], 0x85ebca6b)
