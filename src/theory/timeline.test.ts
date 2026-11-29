@@ -313,8 +313,9 @@ describe('timeline queries', () => {
 const GREASY = new URL('../../fixtures/local/greasycoat.expected.json', import.meta.url)
 
 describe.skipIf(!existsSync(GREASY))('Greasy Coat (local fixture)', () => {
-  const raw = JSON.parse(readFileSync(GREASY, 'utf8')) as Tab & { warnings: unknown[] }
-  const tl = buildTimeline({ ...raw, warnings: [] })
+  // Read lazily: Vitest still runs a skipped describe's body to collect its tests.
+  const raw = existsSync(GREASY) ? (JSON.parse(readFileSync(GREASY, 'utf8')) as Tab & { warnings: unknown[] }) : null
+  const tl = raw ? buildTimeline({ ...raw, warnings: [] }) : (undefined as never)
   const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
 
   it('plays 1–8, 1–7, 9–17, 9–16, 18', () => {
