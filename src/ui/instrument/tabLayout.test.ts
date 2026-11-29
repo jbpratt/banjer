@@ -192,7 +192,7 @@ describe('form marks', () => {
 
     const long: TabMeasure[] = M.map((m, i) => ({ ...m, endings: i === 2 || i === 3 ? [1] : undefined, repeatEnd: i === 3, repeatStart: false }))
     // Narrow enough that m. 3 and m. 4 fall on different lines.
-    const N = layoutStaff(long, 358, phone)
+    const N = layoutStaff(long, 240, phone)
     expect(N.measures[2]!.line).not.toBe(N.measures[3]!.line)
     const segs = N.voltas
     expect(segs).toHaveLength(2)

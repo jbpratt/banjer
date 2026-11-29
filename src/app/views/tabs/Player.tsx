@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { RefObject } from 'react'
 import type { TabPlayer, TabPlayerState } from '../../../audio/index.ts'
 import type { TabEvent } from '../../../domain/types.ts'
 import {
@@ -63,6 +64,27 @@ const SAVE_MS = 300
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+/** Wide enough for the board and staff beside a side panel of controls (60rem at the root font size). */
+const WIDE_REM = 60
+
+/** Whether `el` is at least WIDE_REM wide, tracked as it resizes. */
+function useWide(ref: RefObject<HTMLElement | null>): boolean {
+  const [wide, setWide] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const check = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      setWide(el.getBoundingClientRect().width >= WIDE_REM * rem)
+    }
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
+  return wide
+}
+
 /** One TabPlayer for the screen: created on mount, disposed on leaving. Null (with why) if it can't be made. */
 function useTabPlayer(): { player: TabPlayer | null; error: string | null } {
   const [made, setMade] = useState<{ player: TabPlayer | null; error: string | null }>({ player: null, error: null })
@@ -92,6 +114,13 @@ function usePlayerState(player: TabPlayer | null): TabPlayerState | null {
   )
 }
 
+/** The cursor at the start of play: the loop's start when one is on, else the top. */
+function startOf(tl: TabTimeline | null, loop: TickRange | null): TabCursor {
+  const from = loop?.start ?? 0
+  const i = tl ? playedOfTick(tl, from) : null
+  return tl && i !== null ? cursorAt(tl, i, null) : { measure: 0, event: 0 }
+}
+
 /** Whether a key event's target is a field that uses keys itself. */
 function inField(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select') !== null)
@@ -108,6 +137,15 @@ const notesOf = (e: TabEvent | undefined): BoardNote[] => e?.notes.map((n) => ({
 /** The tab player: board, transport, warnings, details, and the staff. */
 export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: PlayerProps) {
   const settings = useSettings()
+  const articleRef = useRef<HTMLElement>(null)
+  const deckRef = useRef<HTMLDivElement>(null)
+  /** What the sticky board covers at the top of the viewport (0 when it isn't sticky). */
+  const coveredTop = useCallback(() => {
+    const d = deckRef.current
+    if (!d || getComputedStyle(d).position !== 'sticky') return 0
+    return d.getBoundingClientRect().bottom
+  }, [])
+  const wide = useWide(articleRef)
   const labels: Labels = settings.labels
   const parsed = record.parsed
   const edits = record.edits
@@ -270,6 +308,9 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     return () => cancelAnimationFrame(raf)
   }, [player, tl, playing])
 
+  /** Set by Stop (not Pause): when play ends, the cursor goes back to the start. */
+  const stopToStart = useRef(false)
+
   // ── Announcements: one polite live region ──
   const [said, say] = useState('')
   const wasPlaying = useRef(false)
@@ -277,13 +318,16 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     if (playing === wasPlaying.current) return
     wasPlaying.current = playing
     if (playing || !tl) return
-    // Stopped by hand: the cursor stays where it was heard. At the end: back to the top.
+    // Paused: the cursor stays where it was heard. Stopped, or at the end: back to the start.
     const at = nowRef.current
     const ended = !!player?.state().ended
-    const next = cursorAfterStop(tl, at, ended, loopRangeRef.current)
+    const reset = stopToStart.current
+    stopToStart.current = false
+    const next = reset ? startOf(tl, loopRangeRef.current) : cursorAfterStop(tl, at, ended, loopRangeRef.current)
     if (next) setCursor(next)
-    if (ended) say('End of tune')
-    else if (at) say(`Stopped at ${positionWords(tl, at.played)}`)
+    if (reset) say('Stopped')
+    else if (ended) say('End of tune')
+    else if (at) say(`Paused at ${positionWords(tl, at.played)}`)
     setNow(null)
     setCountIn(0)
   }, [playing, tl, player])
@@ -370,10 +414,16 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
   )
 
   const toStart = useCallback(() => {
-    const from = loopRange?.start ?? 0
-    const i = tl ? playedOfTick(tl, from) : null
-    setCursor(tl && i !== null ? cursorAt(tl, i, null) : { measure: 0, event: 0 })
-    if (player && playing) player.play(from)
+    setCursor(startOf(tl, loopRange))
+    if (player && playing) player.play(loopRange?.start ?? 0)
+  }, [tl, loopRange, player, playing])
+
+  /** Stop: end play and go back to the start (of the loop, when one is on). */
+  const stop = useCallback(() => {
+    if (player && playing) {
+      stopToStart.current = true
+      player.stop()
+    } else setCursor(startOf(tl, loopRange))
   }, [tl, loopRange, player, playing])
 
   const goTo = (number: number) => {
@@ -399,6 +449,7 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
 
   // ── Details, warnings, More ──
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const detailsId = useId()
   const [focus, setFocus] = useState<{ field: DetailsField; measure?: number; n: number } | null>(null)
   const openDetails = (field: DetailsField, m?: number) => {
     setDetailsOpen(true)
@@ -488,29 +539,72 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     onLabels: (l: Labels) => updateSettings({ labels: l }),
   }
 
+  const meter = `${tab.timeSignature.beats}/${tab.timeSignature.unit}`
+  const transport = {
+    ...options,
+    hints: wide,
+    unavailable,
+    playing,
+    countIn,
+    readout,
+    onPlay: play,
+    onStop: stop,
+    onMore: () => setMore(true),
+  }
+  const board = (
+    <div ref={deckRef} className={styles.deck}>
+      <Fretboard
+        className={styles.board}
+        setup={transpose.setup}
+        markers={markers}
+        frets={frets}
+        leftHanded={settings.leftHanded}
+        {...(brush ? { brush } : {})}
+        onSelect={(pos) => {
+          void getEngine().unlock().catch(() => {})
+          getEngine().audition([soundingMidi(tab.setup, pos) + prefs.semi])
+        }}
+        label={boardLabel}
+      />
+      {transpose.retune !== 0 && (
+        <p className={styles.hint}>
+          Tuned {transpose.retune < 0 ? 'down' : 'up'} {Math.abs(transpose.retune)} semitone{Math.abs(transpose.retune) === 1 ? '' : 's'}: open-string
+          names show standard pitch.
+        </p>
+      )}
+      {!wide && <Transport {...transport} layout="bar" />}
+    </div>
+  )
+
   return (
-    <article className={styles.player}>
+    <article ref={articleRef} className={styles.player} data-wide={wide || undefined}>
       <header className={styles.header}>
         <a className={styles.back} href="#/tabs">
           ‹ Tabs
         </a>
         <div className={styles.titleRow}>
           <h1 className={styles.title}>{tab.title}</h1>
-          <button type="button" className={styles.infoButton} aria-label="Details" onClick={() => openDetails('title')}>
-            ⓘ
-          </button>
+          {tab.author && <span className={styles.author}>{tab.author}</span>}
         </div>
-        {tab.author && <p className={styles.author}>{tab.author}</p>}
         <p className={styles.setupLine}>
-          {setupLine(tab.setup, key)} · {labels === 'degree' ? 'Degrees' : 'Notes'}
+          {setupLine(tab.setup, key)} · {meter} · {fullBpm} bpm
         </p>
         <div className={styles.actions}>
-          <a className={styles.chip} href={explore.href}>
-            {explore.label}
-          </a>
-          <button type="button" className={styles.chip} aria-pressed={original} onClick={() => setOriginal(!original)}>
+          <button
+            type="button"
+            className={`${styles.chip} ${styles.small}`}
+            aria-expanded={detailsOpen}
+            aria-controls={detailsId}
+            onClick={() => setDetailsOpen(!detailsOpen)}
+          >
+            Details
+          </button>
+          <button type="button" className={`${styles.chip} ${styles.small}`} aria-pressed={original} onClick={() => setOriginal(!original)}>
             Original
           </button>
+          <a className={`${styles.chip} ${styles.small}`} href={explore.href}>
+            {explore.label}
+          </a>
         </div>
       </header>
 
@@ -521,6 +615,7 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
         onEdits={commitEdits}
         inferred={inferred}
         playOrder={playOrder}
+        panelId={detailsId}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
         focus={focus}
@@ -538,75 +633,65 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
         onChecked={(id) => commitEdits(checkWarning(editsRef.current, id))}
       />
 
-      <div className={styles.deck}>
-        <Fretboard
-          className={styles.board}
-          setup={transpose.setup}
-          markers={markers}
-          frets={frets}
-          leftHanded={settings.leftHanded}
-          {...(brush ? { brush } : {})}
-          onSelect={(pos) => {
-            void getEngine().unlock().catch(() => {})
-            getEngine().audition([soundingMidi(tab.setup, pos) + prefs.semi])
-          }}
-          label={boardLabel}
-        />
-        {transpose.retune !== 0 && (
-          <p className={styles.hint}>
-            Tuned {transpose.retune < 0 ? 'down' : 'up'} {Math.abs(transpose.retune)} semitone{Math.abs(transpose.retune) === 1 ? '' : 's'}: open-string
-            names show standard pitch.
-          </p>
+      <div className={styles.stage}>
+        <div className={styles.music}>
+          {board}
+
+          {original && (
+            <Original
+              loadPdf={loadPdf}
+              measures={tab.measures}
+              pages={tab.pages}
+              current={shown.measure}
+              loop={staffLoop ? { start: staffLoop.from, end: staffLoop.to } : null}
+              onSeekMeasure={(i) => seek({ measure: i, event: 0 })}
+            />
+          )}
+
+          <div className={styles.staffWrap}>
+            <div className={styles.staffHead}>
+              {playOrder && (
+                <p className={styles.playOrder}>
+                  <span className={styles.rowLabel}>Plays</span> {playOrder}
+                </p>
+              )}
+              <p className={styles.groupHint}>Tap a note to start there · drag across bars to loop them</p>
+            </div>
+            <TabStaff
+              className={styles.staff}
+              measures={tab.measures}
+              setup={tab.setup}
+              // The sounding key, as the board and Explore link use: names are what you hear.
+              tonality={{ tonic: simplifyNote(soundKey.tonic), mode: soundKey.mode }}
+              transpose={prefs.semi}
+              labels={labels}
+              timeSignature={tab.timeSignature}
+              {...(parts ? { parts } : {})}
+              cursor={shown}
+              playing={playing}
+              position={staffPosition}
+              follow
+              coveredTop={coveredTop}
+              loop={staffLoop}
+              selection={null}
+              flags={flags}
+              onSeek={seek}
+              onSelect={(r) => {
+                const a = tab.measures[r.from]?.number
+                const b = tab.measures[r.to]?.number
+                if (a !== undefined && b !== undefined) changePrefs({ loop: { from: Math.min(a, b), to: Math.max(a, b) }, loopOn: true })
+              }}
+              label={`${tab.title}, ${tab.measures.length} measures`}
+            />
+          </div>
+        </div>
+
+        {wide && (
+          <aside className={styles.side} aria-label="Playback">
+            <Transport {...transport} layout="side" />
+          </aside>
         )}
-        <Transport
-          {...options}
-          hints
-          unavailable={unavailable}
-          playing={playing}
-          countIn={countIn}
-          readout={readout}
-          onPlay={play}
-          onMore={() => setMore(true)}
-        />
       </div>
-
-      <TabStaff
-        className={styles.staff}
-        measures={tab.measures}
-        setup={tab.setup}
-        // The sounding key, as the board and Explore link use: names are what you hear.
-        tonality={{ tonic: simplifyNote(soundKey.tonic), mode: soundKey.mode }}
-        transpose={prefs.semi}
-        labels={labels}
-        timeSignature={tab.timeSignature}
-        {...(parts ? { parts } : {})}
-        cursor={shown}
-        playing={playing}
-        position={staffPosition}
-        loop={staffLoop}
-        selection={null}
-        flags={flags}
-        onSeek={seek}
-        onSelect={(r) => {
-          const a = tab.measures[r.from]?.number
-          const b = tab.measures[r.to]?.number
-          if (a !== undefined && b !== undefined) changePrefs({ loop: { from: Math.min(a, b), to: Math.max(a, b) }, loopOn: true })
-        }}
-        label={`${tab.title}, ${tab.measures.length} measures`}
-      />
-
-      {original && (
-        <Original
-          loadPdf={loadPdf}
-          measures={tab.measures}
-          pages={tab.pages}
-          current={shown.measure}
-          loop={staffLoop ? { start: staffLoop.from, end: staffLoop.to } : null}
-          onSeekMeasure={(i) => seek({ measure: i, event: 0 })}
-        />
-      )}
-
-      {playOrder && <p className={styles.playOrder}>Plays: {playOrder}</p>}
 
       <p className="visually-hidden" role="status" aria-live="polite">
         {said}
@@ -614,7 +699,7 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
 
       <MoreSheet
         {...options}
-        open={more}
+        open={more && !wide}
         onClose={() => setMore(false)}
         original={original}
         onOriginal={() => setOriginal(!original)}

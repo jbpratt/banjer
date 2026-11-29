@@ -5,7 +5,7 @@ import { DEFAULT_TAB_BPM, MODE_IDS, MODES, TUNINGS, formMarks, simplifyNote } fr
 import type { InferredKey, TabEdits } from '../../../theory/index.ts'
 import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { CAPO_MAX } from '../../settings.ts'
-import { editField, editForm, editSetup, fifthWithCapo, keyText } from './player.ts'
+import { editField, editForm, editSetup, fifthWithCapo } from './player.ts'
 import styles from './Player.module.css'
 import type { DetailsField } from './Warnings.tsx'
 
@@ -19,6 +19,8 @@ interface Props {
   inferred: InferredKey
   /** "1–8, 1–7, 9–17, 9–16, 18"; null when the play order can't be worked out. */
   playOrder: string | null
+  /** The panel's id, for the header button's aria-controls. */
+  panelId: string
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Open at this field (a warning's fix link); `n` changes to ask again. */
@@ -59,7 +61,7 @@ function Field({ id, label, children, extra }: { id: string; label: ReactNode; c
  * a modal). Fixes live in TabEdits; the reader's output is never changed, and each field offers
  * "Reset to what was read".
  */
-export function Details({ parsed, tab, edits, onEdits, inferred, playOrder, open, onOpenChange, focus }: Props) {
+export function Details({ parsed, tab, edits, onEdits, inferred, playOrder, panelId, open, onOpenChange, focus }: Props) {
   const base = useId()
   const id = (f: string) => `${base}-${f}`
   const [measure, setMeasure] = useState(0)
@@ -98,22 +100,19 @@ export function Details({ parsed, tab, edits, onEdits, inferred, playOrder, open
     else setTempo(String(tab.tempo ?? DEFAULT_TAB_BPM))
   }
   const ending = marks.endings?.length ? marks.endings.join(',') : 'none'
-  const summary = [
-    TUNINGS[setup.tuning].short,
-    setup.capo ? `capo ${setup.capo}` : 'no capo',
-    `${tab.timeSignature.beats}/${tab.timeSignature.unit}`,
-    `${tab.tempo ?? DEFAULT_TAB_BPM} bpm`,
-    keyText(inferred),
-  ].join(' · ')
 
   return (
-    <section className={styles.details} aria-label="Details">
-      <button type="button" className={styles.summary} aria-expanded={open} aria-controls={id('panel')} onClick={() => onOpenChange(!open)}>
-        <span className={styles.summaryLabel}>Details</span>
-        <span className={styles.summaryText}>{summary}</span>
-        <span className={styles.summaryAction}>{open ? 'Hide' : 'Fix'}</span>
-      </button>
-      <div id={id('panel')} className={styles.detailsPanel} hidden={!open}>
+    <section id={panelId} className={styles.details} aria-labelledby={id('heading')} hidden={!open}>
+      <div className={styles.detailsHead}>
+        <h2 id={id('heading')} className={styles.detailsTitle}>
+          Details
+        </h2>
+        <span className={styles.hint}>What was read from the PDF. Fix anything it got wrong.</span>
+        <button type="button" className={`${styles.chip} ${styles.small} ${styles.push}`} onClick={() => onOpenChange(false)}>
+          Done
+        </button>
+      </div>
+      <div className={styles.detailsPanel}>
         <Field
           id={id('title')}
           label="Title"

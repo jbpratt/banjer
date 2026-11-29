@@ -56,24 +56,24 @@ export function Warnings({ warnings, onGoTo, onFix, onDetails, onOriginal, onChe
               <p className={styles.warningText}>{w.text}</p>
               <div className={styles.chips}>
                 {w.measure !== undefined && (
-                  <button type="button" className={styles.chip} onClick={() => onGoTo(w.measure!)}>
+                  <button type="button" className={`${styles.chip} ${styles.small}`} onClick={() => onGoTo(w.measure!)}>
                     Go to m. {w.measure}
                   </button>
                 )}
                 {w.fix ? (
-                  <button type="button" className={styles.chip} onClick={() => onFix(w)}>
+                  <button type="button" className={`${styles.chip} ${styles.small}`} onClick={() => onFix(w)}>
                     {w.fix.label}
                   </button>
                 ) : details ? (
-                  <button type="button" className={styles.chip} onClick={() => onDetails(details.field, w.measure)}>
+                  <button type="button" className={`${styles.chip} ${styles.small}`} onClick={() => onDetails(details.field, w.measure)}>
                     {details.label}
                   </button>
                 ) : (
-                  <button type="button" className={styles.chip} onClick={() => onOriginal(w.measure)}>
+                  <button type="button" className={`${styles.chip} ${styles.small}`} onClick={() => onOriginal(w.measure)}>
                     Compare with the original
                   </button>
                 )}
-                <button type="button" className={styles.chip} onClick={() => onChecked(w.id)}>
+                <button type="button" className={`${styles.chip} ${styles.small}`} onClick={() => onChecked(w.id)}>
                   Looks right
                 </button>
               </div>

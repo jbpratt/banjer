@@ -1,20 +1,29 @@
-/* The tab player: header, details, warnings, the deck (board + transport), the staff. Tokens from src/styles/tokens.css. */
+/* The tab player: header, details, warnings, then the stage: the music (board + staff) and, on
+   wide screens, a side panel of controls. Tokens from src/styles/tokens.css. */
 
 .player {
+  --side-width: 20rem;
+  --stick-top: var(--space-2);
+
   display: grid;
   gap: var(--space-4);
-  max-width: 72rem;
-  margin-inline: auto;
   container: player / inline-size;
 }
 
-/* ── Header ───────────────────────────────────────────────────────────── */
+/* ── Header: title and setup on the left, actions on the right ────────── */
 .header {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'back back'
+    'title actions'
+    'setup actions';
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
 }
 
 .back {
+  grid-area: back;
   justify-self: start;
   color: var(--color-ink-muted);
   font-size: var(--font-size-sm);
@@ -27,9 +36,11 @@
 }
 
 .titleRow {
+  grid-area: title;
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
   min-width: 0;
 }
 
@@ -42,31 +53,24 @@
   overflow-wrap: anywhere;
 }
 
-.author,
+.author {
+  color: var(--color-ink-muted);
+}
+
 .setupLine {
+  grid-area: setup;
   margin: 0;
   color: var(--color-ink-muted);
   font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .actions {
+  grid-area: actions;
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-/* Phones only: Details from the title row (desktop has the summary row). */
-.infoButton {
-  display: none;
-  flex: none;
-  width: var(--hit-target);
-  min-height: var(--hit-target);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-ink-muted);
-  font-size: var(--font-size-lg);
 }
 
 /* ── Shared controls ──────────────────────────────────────────────────── */
@@ -101,6 +105,17 @@
 .chip[aria-pressed='true'] {
   background: var(--color-accent-soft);
   box-shadow: inset 0 -3px 0 var(--color-accent-strong);
+}
+
+.small {
+  min-height: 2.25rem;
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+/* Pushes itself to the end of a flex row. */
+.push {
+  margin-inline-start: auto;
 }
 
 .linkButton {
@@ -145,7 +160,7 @@
 .warnings {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-inline-start: 3px solid var(--color-status-shaky);
   border-radius: var(--radius-md);
   background: var(--color-status-shaky-soft);
@@ -160,68 +175,53 @@
 
 .warningsTitle {
   margin: 0;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
 }
 
 .warningList {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .warning {
-  display: grid;
-  gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
 }
 
 .warningText {
+  flex: 1 1 24rem;
   margin: 0;
 }
 
-/* ── Details: a summary row that opens in place ───────────────────────── */
+/* ── Details: a panel under the header, opened from its Details button ── */
 .details {
   display: grid;
   gap: var(--space-3);
-}
-
-.summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-height: var(--hit-target);
-  min-width: 0;
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
-  color: var(--color-ink);
-  font: inherit;
-  text-align: start;
 }
 
-.summary:hover {
-  border-color: var(--color-border-strong);
+.details[hidden] {
+  display: none;
 }
 
-.summaryLabel {
-  flex: none;
-  font-weight: var(--font-weight-semibold);
+.detailsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
 }
 
-.summaryText {
-  flex: 1;
-  min-width: 0;
-  color: var(--color-ink-muted);
-  font-size: var(--font-size-sm);
-}
-
-.summaryAction {
-  flex: none;
-  color: var(--color-accent-strong);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
+.detailsTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
 }
 
 .detailsPanel {
@@ -229,13 +229,6 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   align-items: start;
   gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.detailsPanel[hidden] {
-  display: none;
 }
 
 .field,
@@ -283,17 +276,48 @@
   font-size: var(--font-size-sm);
 }
 
-/* The form gets the whole row: the play order is long. */
-.form {
+/* The form, and the closing note, get the whole row: the play order is long. */
+.form,
+.detailsPanel > .hint {
   grid-column: 1 / -1;
+}
+
+.form select {
+  justify-self: start;
+  min-width: 12rem;
 }
 
 .playOrder {
   margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Deck: the board and the transport, sticky when there's height for it ── */
+.playOrder .rowLabel {
+  margin-inline-end: var(--space-2);
+  color: var(--color-ink);
+}
+
+/* ── Stage: the music column and (wide) the side panel ────────────────── */
+.stage {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.player[data-wide] .stage {
+  grid-template-columns: minmax(0, 1fr) var(--side-width);
+}
+
+.music {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The board (and on narrow screens the transport row) stays in view while the staff scrolls,
+   when there's height for it. */
 .deck {
   display: grid;
   gap: var(--space-3);
@@ -306,6 +330,7 @@
     position: sticky;
     top: 0;
     z-index: var(--z-sticky);
+    box-shadow: 0 1px 0 var(--color-border);
   }
 }
 
@@ -315,6 +340,36 @@
   margin-inline: auto;
 }
 
+.staffHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+}
+
+.staffWrap {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.staff {
+  min-width: 0;
+}
+
+/* Side panel: sticky beside the music, scrolling on its own above the metronome dock. */
+.side {
+  position: sticky;
+  top: var(--stick-top);
+  /* Clears the dock, and the page's bottom padding when the stage ends (so Play never slides off). */
+  max-height: calc(100dvh - var(--stick-top) - 8rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* ── Transport ────────────────────────────────────────────────────────── */
 .transport {
   display: grid;
   gap: var(--space-3);
@@ -335,6 +390,16 @@
   color: var(--color-on-accent);
 }
 
+.transport[data-layout='side'] .stop {
+  min-height: 3rem;
+}
+
+.transport[data-layout='side'] .play {
+  flex: 1 1 0;
+  min-height: 3rem;
+  font-size: var(--font-size-lg);
+}
+
 .play:disabled {
   border-color: var(--color-border);
   background: var(--color-surface-sunken);
@@ -353,11 +418,41 @@
   border-inline-start: 0.8rem solid currentColor;
 }
 
+/* Pause: two bars. */
 .play[data-playing] .playIcon {
   width: 0.8rem;
-  height: 0.8rem;
+  height: 0.9rem;
   border: 0;
-  border-radius: var(--radius-xs);
+  border-inline: 0.28rem solid currentColor;
+}
+
+.stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--hit-target);
+  min-height: var(--hit-target);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font-weight: var(--font-weight-semibold);
+}
+
+.stop:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
+}
+
+.stop:disabled {
+  color: var(--color-ink-subtle);
+}
+
+.stopIcon {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
   background: currentColor;
 }
 
@@ -372,6 +467,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.transport[data-layout='side'] .readout,
+.transport[data-layout='side'] .countIn {
+  flex-basis: 100%;
+  text-align: center;
+}
+
 .unavailable {
   margin: 0;
   padding: var(--space-2) var(--space-3);
@@ -380,24 +481,30 @@
   font-size: var(--font-size-sm);
 }
 
-/* Phones get the compact row and More; wider screens show the options inline. */
+/* The bar layout's loop, speed and More, at the end of the Play row. */
 .compact {
-  display: none;
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
 }
 
+/* The side panel is short of height: its option chips are a little smaller (still ≥ 24 px). */
+.transport[data-layout='side'] .optionGroup .chip {
+  min-width: 2.75rem;
+  min-height: 2.5rem;
+  padding-inline: var(--space-2);
+}
+
+.transport[data-layout='side'] .slider {
+  min-height: 1.75rem;
+}
+
+/* ── Option cards (side panel and More sheet) ─────────────────────────── */
 .options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   align-items: start;
-  gap: var(--space-3) var(--space-4);
-}
-
-.optionRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  grid-column: 1 / -1;
+  gap: var(--space-3);
 }
 
 .optionGroup {
@@ -411,31 +518,60 @@
   border-radius: var(--radius-lg);
 }
 
-.optionGroup legend {
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.75rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+legend.groupHead {
   float: left;
   width: 100%;
   padding: 0;
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
   font-weight: var(--font-weight-semibold);
+}
+
+.groupHint {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* Count-in, Sound, Labels: a label column and a controls column. */
+.practice {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.segment {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .presets {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-1);
 }
 
 .presets .chip {
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-1);
 }
 
 .slider {
   width: 100%;
   min-height: var(--hit-target);
   accent-color: var(--color-accent-strong);
-}
-
-.staff {
-  min-width: 0;
 }
 
 /* ── More sheet (phones) ──────────────────────────────────────────────── */
@@ -473,15 +609,30 @@
   font-size: var(--font-size-lg);
 }
 
-@media (max-width: 37.5em) {
-  .title {
-    font-size: var(--font-size-xl);
+/* The smallest phones: Play and Pause as icons, so the transport stays on one row. */
+@container player (max-width: 24rem) {
+  .transport[data-layout='bar'] .playText {
+    display: none;
   }
 
-  .infoButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .transport[data-layout='bar'] .play {
+    min-width: 3.25rem;
+    padding-inline: var(--space-3);
+  }
+}
+
+/* Phones: the title row takes the width; actions live in More. */
+@container player (max-width: 37.5rem) {
+  .header {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'back'
+      'title'
+      'setup';
+  }
+
+  .title {
+    font-size: var(--font-size-xl);
   }
 
   .actions,
@@ -490,26 +641,37 @@
   }
 
   .compact {
-    display: flex;
     gap: var(--space-1);
-    margin-inline-start: auto;
   }
 
   .compact .chip {
     padding-inline: var(--space-2);
   }
 
-  .play {
-    padding-inline: var(--space-3) var(--space-4);
-  }
-
-  .inlineOptions {
+  .moreText {
     display: none;
   }
 
-  .readout,
-  .countIn {
+  .compact .chip:last-child {
+    min-width: var(--hit-target);
+  }
+
+  .play {
+    padding-inline: var(--space-3);
+  }
+
+  .transport[data-layout='bar'] .mainRow {
+    column-gap: var(--space-2);
+  }
+
+  .details {
+    padding: var(--space-3);
+  }
+
+  .transport[data-layout='bar'] .readout,
+  .transport[data-layout='bar'] .countIn {
     order: 1;
     flex-basis: 100%;
+    font-size: var(--font-size-sm);
   }
 }
