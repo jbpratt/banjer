@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { TabPlayer, TabPlayerState } from '../../../audio/index.ts'
@@ -464,6 +464,29 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
   const expandedBarRef = useRef<HTMLDivElement>(null)
   const staffBoxRef = useRef<HTMLDivElement>(null)
   const expandButtonRef = useRef<HTMLButtonElement>(null)
+  // Expanded, the staff is drawn to fit the window when it nearly does: the room from its top to
+  // the window's bottom, measured on opening and on every resize.
+  const [fitHeight, setFitHeight] = useState<number | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (!expanded) {
+      setFitHeight(undefined)
+      return
+    }
+    const measure = () => {
+      const box = staffBoxRef.current
+      const svg = box?.querySelector('[aria-roledescription="tab staff"] > svg')
+      const strip = svg?.parentElement
+      if (!box || !svg || !strip) return
+      const b = box.getBoundingClientRect()
+      const top = svg.getBoundingClientRect().top - b.top + box.scrollTop
+      const below = strip.getBoundingClientRect().bottom - svg.getBoundingClientRect().bottom
+      const pad = parseFloat(getComputedStyle(box).paddingBottom) || 0
+      setFitHeight(Math.max(160, box.clientHeight - top - below - pad))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [expanded])
   useEffect(() => {
     if (!expanded) return
     const root = document.documentElement
@@ -657,6 +680,7 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
         position={staffPosition}
         follow
         coveredTop={coveredTop}
+        {...(fitHeight !== undefined ? { fitHeight } : {})}
         loop={staffLoop}
         selection={null}
         flags={flags}

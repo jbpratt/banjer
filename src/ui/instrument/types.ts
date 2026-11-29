@@ -174,6 +174,11 @@ export interface TabStaffProps {
   follow?: boolean
   /** Pixels covered at the top of the viewport (a sticky board), read when following. */
   coveredTop?: () => number
+  /**
+   * Fit the staff into this many CSS px of height (an expanded view) by drawing it smaller, down
+   * to 70 %, with more measures per line. Too long to fit even then: full size, and it scrolls.
+   */
+  fitHeight?: number
   /** Looped measures, inclusive indices. */
   loop?: { from: number; to: number } | null
   /** A pending selection (dragging / Shift+arrows). */

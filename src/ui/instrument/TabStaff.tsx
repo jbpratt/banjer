@@ -123,6 +123,9 @@ function Arc({ arc, M }: { arc: ArcBox; M: StaffMetrics }) {
   )
 }
 
+/** The smallest a fitted staff is drawn: below this its digits get hard to read. */
+const MIN_FIT_SCALE = 0.7
+
 /** The nearest ancestor that scrolls vertically on its own, or null for the page. */
 function scrollParent(el: Element): HTMLElement | null {
   for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
@@ -150,6 +153,7 @@ export function TabStaff({
   onSelect,
   follow = false,
   coveredTop,
+  fitHeight,
   label,
   className,
 }: TabStaffProps) {
@@ -160,7 +164,17 @@ export function TabStaff({
   const measured = useElementWidth(stripRef)
   const width = measured.width || FALLBACK_WIDTH
   const M = useMemo(() => staffMetrics(width, measured.rem), [width, measured.rem])
-  const L = useMemo(() => layoutStaff(measures, width, M, { parts, flags }), [measures, width, M, parts, flags])
+  // `k` < 1 draws the staff smaller to fit `fitHeight`: laid out at width / k (more measures per
+  // line) and scaled to the real width. Pointer and scroll math converts with it.
+  const { L, k } = useMemo(() => {
+    const base = layoutStaff(measures, width, M, { parts, flags })
+    if (!fitHeight || base.height <= fitHeight) return { L: base, k: 1 }
+    for (let k = 0.95; k >= MIN_FIT_SCALE - 1e-9; k -= 0.05) {
+      const scaled = layoutStaff(measures, width / k, M, { parts, flags })
+      if (scaled.height * k <= fitHeight) return { L: scaled, k }
+    }
+    return { L: base, k: 1 }
+  }, [measures, width, M, parts, flags, fitHeight])
   const [said, setSaid] = useState('')
   const ctx = useMemo(
     () => ({ setup, tonality, labels, transpose, ...(timeSignature ? { timeSignature } : {}) }),
@@ -207,8 +221,8 @@ export function TabStaff({
     // The page, or a scrolling box the staff sits in (an expanded view).
     const scroller = scrollParent(svg)
     const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight }
-    const top = svg.getBoundingClientRect().top + line.labelTop
-    const bottom = svg.getBoundingClientRect().top + line.stemBottom + M.footH
+    const top = svg.getBoundingClientRect().top + line.labelTop * k
+    const bottom = svg.getBoundingClientRect().top + (line.stemBottom + M.footH) * k
     const covered = Math.max(view.top, coveredRef.current?.() ?? 0)
     const gap = 8
     // Already in place (or the whole line fits where it is and the next one shows too)? Leave it.
@@ -216,7 +230,7 @@ export function TabStaff({
     const lineH = bottom - top
     if (top >= covered && bottom + lineH <= view.bottom) return
     ;(scroller ?? window).scrollBy({ top: top - covered - gap, behavior: reduced ? 'auto' : 'smooth' })
-  }, [followLine, L, M.footH, reduced])
+  }, [followLine, L, k, M.footH, reduced])
 
   // ── Pointer: click to seek, drag or Shift-click to select measures ──────────
   const drag = useRef<{ from: number; x0: number; y0: number; hit: { measure: number; event: number | null }; moved: boolean } | null>(null)
@@ -224,7 +238,7 @@ export function TabStaff({
 
   const local = (e: PointerEvent) => {
     const r = svgRef.current?.getBoundingClientRect()
-    return r ? { x: e.clientX - r.left, y: e.clientY - r.top } : { x: 0, y: 0 }
+    return r ? { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k } : { x: 0, y: 0 }
   }
   const measureStart = (mi: number): TabCursor | null => {
     const m = measures[mi]
@@ -353,7 +367,7 @@ export function TabStaff({
         onPointerUp={onPointerUp}
         onPointerCancel={() => (drag.current = null)}
       >
-        <svg ref={svgRef} className={styles.svg} width={width} height={L.height} viewBox={`0 0 ${width} ${L.height}`} aria-hidden="true">
+        <svg ref={svgRef} className={styles.svg} width={width} height={L.height * k} viewBox={`0 0 ${width / k} ${L.height}`} aria-hidden="true">
           {/* Loop band, selection outline */}
           {loopSpans.map((s) => (
             <g key={`loop-${s.line.index}`}>
