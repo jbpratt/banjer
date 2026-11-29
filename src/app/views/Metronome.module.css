@@ -307,3 +307,10 @@
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
+
+/* While a playing tab holds the click. */
+.tabNote {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+}

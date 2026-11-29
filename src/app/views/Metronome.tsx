@@ -3,7 +3,7 @@ import { METRONOME_BPM } from '../../audio/index.ts'
 import type { MetronomeConfig } from '../../audio/index.ts'
 import { prettyNote, rootChoices } from '../../theory/index.ts'
 import { Segmented } from '../../ui/controls/Segmented.tsx'
-import { getEngine, startMetronome, stopMetronome } from '../audio.ts'
+import { getEngine, startMetronome, stopMetronome, useTabClock } from '../audio.ts'
 import { droneRoot, setDroneLevel, setDroneMode, setDroneRoot, useDrone } from '../drone.ts'
 import type { DroneMode } from '../drone.ts'
 import type { MetronomeSettings } from '../settings.ts'
@@ -60,6 +60,9 @@ export function Metronome({ settings, running }: Props) {
   /** The press already counted this tap, so the click that follows it mustn't count it again. */
   const pressed = useRef(false)
   const { bpm, beatsPerBar, subdivision, accent, open } = settings
+  /** A playing tab holding the click: the dock shows its tempo, not the dock's own. */
+  const tabBpm = useTabClock()
+  const shownBpm = tabBpm ?? bpm
 
   // The store is the one source of truth; this hands every change to the click (a no-op when
   // stopped), including changes made in another tab.
@@ -103,6 +106,11 @@ export function Metronome({ settings, running }: Props) {
   return (
     <section ref={dock} className={styles.dock} aria-label="Metronome and drone">
       <div id={panelId} className={styles.panel} hidden={!open}>
+        {tabBpm !== null && (
+          <p className={styles.tabNote}>
+            The tab is clicking at {tabBpm} BPM. Starting the metronome here takes the click back.
+          </p>
+        )}
         <div className={styles.tempo}>
           <button
             type="button"
@@ -237,12 +245,12 @@ export function Metronome({ settings, running }: Props) {
           className={styles.toggle}
           aria-expanded={open}
           aria-controls={panelId}
-          aria-label={`Metronome and drone settings, ${bpm} BPM${droneOn ? `, drone on ${prettyNote(droneNote)}` : ''}`}
+          aria-label={`Metronome and drone settings, ${shownBpm} BPM${tabBpm !== null ? ' (the tab’s tempo)' : ''}${droneOn ? `, drone on ${prettyNote(droneNote)}` : ''}`}
           onClick={() => setOpen(!open)}
         >
-          <span className={styles.bpm}>{bpm}</span>
+          <span className={styles.bpm}>{shownBpm}</span>
           <span className={styles.unit} aria-hidden="true">
-            BPM
+            {tabBpm !== null ? 'TAB' : 'BPM'}
           </span>
           <span className={styles.chevron} aria-hidden="true" />
         </button>

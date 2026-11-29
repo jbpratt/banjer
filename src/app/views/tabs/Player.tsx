@@ -18,7 +18,7 @@ import type { TabEdits, TabTimeline, TickRange } from '../../../theory/index.ts'
 import { Fretboard } from '../../../ui/instrument/index.ts'
 import type { TabCursor } from '../../../ui/instrument/types.ts'
 import { TabStaff } from '../../../ui/instrument/TabStaff.tsx'
-import { getEngine, holdWakeLock } from '../../audio.ts'
+import { getEngine, holdWakeLock, setTabClock } from '../../audio.ts'
 import { updateSettings, useSettings } from '../../settingsStore.ts'
 import { Details } from './Details.tsx'
 import { MoreSheet } from './MoreSheet.tsx'
@@ -179,6 +179,12 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
   const player = tl ? made.player : null
   const st = usePlayerState(made.player)
   const playing = st !== null && st.phase !== 'stopped'
+
+  // Tell the dock while this tab holds the click (count-in, or the click on), so it shows our tempo.
+  const holdsClick = st !== null && (st.phase === 'count-in' || (st.phase === 'playing' && st.click.on))
+  const clockBpm = holdsClick ? st.tempo : null
+  useEffect(() => setTabClock(clockBpm), [clockBpm])
+  useEffect(() => () => setTabClock(null), [])
   const unavailable = built.error
     ? 'this tab couldn’t be laid out for playback.'
     : made.error

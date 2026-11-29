@@ -139,6 +139,33 @@ export function useMetronomeRunning(): boolean {
   return useSyncExternalStore(subscribeMetronome, getMetronomeRunning, () => false)
 }
 
+// While a playing tab holds the click (its own beat grid, via the metronome's lease), the dock
+// shows the tab's tempo instead of its own.
+let tabClockBpm: number | null = null
+const tabClockListeners = new Set<() => void>()
+
+/** The tab player calls this with its tempo while it holds the click, and null when it lets go. */
+export function setTabClock(bpm: number | null): void {
+  const next = bpm === null ? null : Math.round(bpm)
+  if (next === tabClockBpm) return
+  tabClockBpm = next
+  for (const fn of tabClockListeners) fn()
+  // The lease changes metronome.isRunning() without the dock's own start/stop.
+  notifyMetronome()
+}
+
+/** The tempo of the tab holding the click, or null. */
+export function useTabClock(): number | null {
+  return useSyncExternalStore(
+    (fn) => {
+      tabClockListeners.add(fn)
+      return () => tabClockListeners.delete(fn)
+    },
+    () => tabClockBpm,
+    () => null,
+  )
+}
+
 /** Start the click from a gesture; unlocks audio too, without waiting for it. Keeps the screen on. */
 export function startMetronome(config: MetronomeConfig): void {
   const e = getEngine()
