@@ -153,7 +153,15 @@ describe('slugs and rows', () => {
       ],
     }
     const meta = makeMeta('0123456789ab', { parsed, edits: { title: 'My Breakdown', checked: ['tempo'] }, reader: 1 }, { fileName: 'b.pdf', size: 10 })
-    expect(meta).toMatchObject({ id: '0123456789ab', slug: 'my-breakdown', title: 'My Breakdown', openWarnings: 1, prefs: DEFAULT_TAB_PREFS })
+    // The reader's (less the checked tempo) and the form's (m. 4), as the player's panel counts them.
+    expect(meta).toMatchObject({ id: '0123456789ab', slug: 'my-breakdown', title: 'My Breakdown', openWarnings: 2, prefs: DEFAULT_TAB_PREFS })
+    const checked = makeMeta('x', { parsed, edits: { checked: ['tempo', 'form:ending-repeat:m4'] }, reader: 1 }, { fileName: '', size: 0 })
+    expect(checked.openWarnings).toBe(1)
+    // A timeline warning counts too: m. 1 opens with a tie to nothing (plus m. 4's form warning).
+    const [m1, ...rest] = SAMPLE_TAB.measures
+    const [e1, ...events] = m1!.events
+    const tied = { ...SAMPLE_TAB, measures: [{ ...m1!, events: [{ ...e1!, notes: [{ string: 3 as const, fret: 0, tie: true }] }, ...events] }, ...rest] }
+    expect(makeMeta('y', { parsed: tied, edits: {}, reader: 1 }, { fileName: '', size: 0 }).openWarnings).toBe(2)
     expect(parseMeta(JSON.parse(JSON.stringify(meta)))).toEqual(meta)
     expect(parseMeta({ id: 1 })).toBeNull()
   })

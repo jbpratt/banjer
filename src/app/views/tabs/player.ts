@@ -1,9 +1,9 @@
 // Pure helpers for the tab player screen: prefs from a link, loops and seeks in play order,
 // the position readout, and the fretboard's markers. No React, no audio.
-import type { ModeId, Setup, StringNum, Tab, TabMeasure, TabWarning } from '../../../domain/types.ts'
+import type { ModeId, Setup, StringNum, Tab, TabMeasure } from '../../../domain/types.ts'
 import { TAB_LIMITS } from '../../../audio/index.ts'
-import { MODES, TUNINGS, degreeLabel, formMarks, formWarnings, neckFret, openMidi, pitchClass, prettyNote, rangeForMeasures, soundingMidi, spellInKey } from '../../../theory/index.ts'
-import type { FormMarks, FormWarning, SpelledNote, TabEdits, TabTimeline, TickRange } from '../../../theory/index.ts'
+import { MODES, TUNINGS, degreeLabel, formMarks, neckFret, openMidi, pitchClass, prettyNote, rangeForMeasures, soundingMidi, spellInKey } from '../../../theory/index.ts'
+import type { FormMarks, SpelledNote, TabEdits, TabTimeline, TickRange } from '../../../theory/index.ts'
 import type { BrushHighlight, FretMarker, TabCursor } from '../../../ui/instrument/types.ts'
 import { formatRoute } from '../../routes.ts'
 import type { TabPrefs, TabQuery } from './tabTypes.ts'
@@ -217,23 +217,9 @@ export function loopWords(tl: TabTimeline | null, measures: readonly TabMeasure[
 
 // ── Warnings ─────────────────────────────────────────────────────────────────
 
-/** A warning as the panel lists it. */
-export type PanelWarning = TabWarning & Pick<FormWarning, 'fix'>
-
-/** The reader's warnings, then the form's, then the timeline's, minus those marked "looks right". */
-export function openWarnings(tab: Tab, timelineWarnings: readonly string[], checked: readonly string[] = []): PanelWarning[] {
-  const all: PanelWarning[] = [
-    ...tab.warnings,
-    ...formWarnings(tab),
-    ...timelineWarnings.map((text): PanelWarning => ({ id: `timeline:${text}`, text, field: 'repeats' })),
-  ]
-  const seen = new Set<string>()
-  return all.filter((w) => {
-    if (checked.includes(w.id) || seen.has(w.id)) return false
-    seen.add(w.id)
-    return true
-  })
-}
+export { panelWarnings as openWarnings } from './tabs.ts'
+export type { PanelWarning } from './tabs.ts'
+import type { PanelWarning } from './tabs.ts'
 
 /** Flags for the staff: printed index → reason. */
 export function staffFlags(measures: readonly TabMeasure[], warnings: readonly PanelWarning[]): Map<number, string> {

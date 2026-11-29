@@ -1,8 +1,8 @@
 // Pure helpers for the Tabs view: the route query, remembered prefs, ids and slugs, the library
 // row's lines, and import errors in words a learner can act on.
-import type { Tab } from '../../../domain/types.ts'
-import { MODES, TUNINGS, applyEdits, prettyNote } from '../../../theory/index.ts'
-import type { TabEdits } from '../../../theory/index.ts'
+import type { Tab, TabWarning } from '../../../domain/types.ts'
+import { MODES, TUNINGS, applyEdits, buildTimeline, formWarnings, prettyNote } from '../../../theory/index.ts'
+import type { FormWarning, TabEdits } from '../../../theory/index.ts'
 import { TabReadError } from '../../../import/index.ts'
 import { DEFAULT_TAB_PREFS } from './tabTypes.ts'
 import type { TabMeta, TabPrefs, TabQuery, TabRecord } from './tabTypes.ts'
@@ -224,10 +224,27 @@ export function setupLine(tab: Tab): string {
   return parts.filter((p): p is string => p !== null).join(' · ')
 }
 
-/** Warnings not marked "looks right". */
+/** A warning as the player's panel lists it. */
+export type PanelWarning = TabWarning & Pick<FormWarning, 'fix'>
+
+/** The reader's warnings, then the form's, then the timeline's, minus those marked "looks right". */
+export function panelWarnings(tab: Tab, timelineWarnings: readonly string[], checked: readonly string[] = []): PanelWarning[] {
+  const all: PanelWarning[] = [
+    ...tab.warnings,
+    ...formWarnings(tab),
+    ...timelineWarnings.map((text): PanelWarning => ({ id: `timeline:${text}`, text, field: 'repeats' })),
+  ]
+  const seen = new Set<string>()
+  return all.filter((w) => {
+    if (checked.includes(w.id) || seen.has(w.id)) return false
+    seen.add(w.id)
+    return true
+  })
+}
+
+/** How many warnings the player's panel shows: reader, form and timeline, not marked "looks right". */
 export function openWarnings(tab: Tab, edits: TabEdits): number {
-  const checked = new Set(edits.checked ?? [])
-  return tab.warnings.filter((w) => !checked.has(w.id)).length
+  return panelWarnings(tab, buildTimeline(tab).warnings, edits.checked).length
 }
 
 /** The library row for a record, from its effective tab (fixes applied). */
