@@ -79,6 +79,35 @@ export const TONE = {
   /** `audition()` (fretboard taps, chord previews). */
   audition: { gain: 0.9 },
 
+  /**
+   * Tab playback (src/audio/tab). Hammers and pulls are new voices in a softer variant, a slide
+   * glides the voice already ringing, and every string damps only itself.
+   */
+  tab: {
+    /** A plain pick or thumb stroke (as audition). */
+    strikeGain: 0.9,
+    /** Each string of a brush. */
+    brushGain: 0.7,
+    /** Hammer-on: left hand only, no pick transient. */
+    hammer: { variant: 'legato' as Variant, gain: 0.55 },
+    /** Pull-off: the left finger plucks the string, a flesh sound. */
+    pull: { variant: 'round' as Variant, gain: 0.7 },
+    /** A slide with nothing ringing to glide from: a soft voice that scoops into the pitch. */
+    scoop: { variant: 'legato' as Variant, gain: 0.6 },
+    /** A dead (x) note: a short, soft thump. */
+    muted: { variant: 'round' as Variant, gain: 0.45, releaseMs: 25 },
+    /** Between brushed strings, ms (the chord lab's BRUSH_MS). */
+    brushMs: 15,
+    /** A brush spreads over at most this share of its note value, so fast tempos don't smear. */
+    brushMaxShare: 0.5,
+    /** How fast a hammer or pull cuts the note before it on the string, ms. */
+    cutMs: 8,
+    /** Longest slide glide, ms (shorter when the note before it is shorter). */
+    slideMs: 70,
+    /** Wider slides re-articulate: playbackRate drags the pot's resonances along. */
+    maxGlideSemitones: 5,
+  },
+
   /** Master chain: headroom → compressor/limiter → volume → speakers. */
   mix: {
     /** Gain into the compressor. Lower = more headroom for brushes and chords. */

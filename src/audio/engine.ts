@@ -9,6 +9,7 @@ import { createLoopWorker, inlineRenderer, type LoopRenderer } from './ear/rende
 import { createMic } from './listen/mic.ts'
 import { createMetronome } from './metronome.ts'
 import { BACKGROUND, createWorkerRenderer, type PluckRenderer } from './render.ts'
+import { createTabPlayer, type PluckCache } from './tab/player.ts'
 import { TONE, type Variant } from './tone.ts'
 import type { AudioEngine, AuditionOptions } from './types.ts'
 
@@ -28,6 +29,16 @@ const LATER = BACKGROUND
 const DEFAULT_RATE = 48000
 /** If the workers haven't delivered a waiting audition's pitches by now, render them inline. */
 const STALL_MS = 250
+/** How far `PluckCache.nearest` looks for a stand-in pitch, semitones. */
+const NEAREST_SPAN = 6
+
+/** Cache key, as render.ts keys its jobs. */
+const keyOf = (midi: Midi, variant: Variant) => `${variant}:${midi}`
+
+interface Want {
+  midi: Midi
+  variant: Variant
+}
 
 export interface EngineOptions {
   /** Off-thread renderer; null renders inline. Default: a worker pool where Worker exists. */
@@ -90,12 +101,13 @@ function idle(fn: () => void): void {
 }
 
 export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
-  const buffers = new Map<Midi, AudioBuffer>()
+  /** Rendered plucks by variant and pitch (`keyOf`). Auditions use `bright`; tab players all three. */
+  const buffers = new Map<string, AudioBuffer>()
   const ringing = new Map<Midi, Voice>()
   /** Inline-render fallback queue, pumped in idle slices. */
-  const warmQueue: Midi[] = []
+  const warmQueue: Want[] = []
   /** Inline-mode warm requests made before there is a context; rendering waits for one. */
-  const wanted: Midi[] = []
+  const wanted: Want[] = []
 
   let renderer =
     opts.renderer !== undefined ? opts.renderer : typeof Worker === 'function' ? createWorkerRenderer() : null
@@ -151,7 +163,7 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
     mix.connect(comp).connect(out).connect(ctx.destination)
     const g: Graph = { ctx, mix, out, bus: createBus(ctx, mix) }
     graph = g
-    warm(wanted.splice(0), SOON)
+    for (const w of wanted.splice(0)) warm([w.midi], SOON, w.variant)
     warmRange()
     return g
   }
@@ -160,57 +172,93 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
     if (ctx.state !== 'running') void ctx.resume().catch(() => {})
   }
 
+  function has(midi: Midi, variant: Variant = VARIANT): boolean {
+    return buffers.has(keyOf(midi, variant))
+  }
+
   /** The cached buffer, rendered inline on the main thread if it isn't there yet. */
-  function buffer(midi: Midi): AudioBuffer {
-    let b = buffers.get(midi)
+  function buffer(midi: Midi, variant: Variant = VARIANT): AudioBuffer {
+    const key = keyOf(midi, variant)
+    let b = buffers.get(key)
     if (!b) {
       const sampleRate = rate()
-      b = toBuffer(renderPluck(midi, VARIANT, sampleRate), sampleRate)
-      buffers.set(midi, b)
+      b = toBuffer(renderPluck(midi, variant, sampleRate), sampleRate)
+      buffers.set(key, b)
     }
     return b
   }
 
   /** Ask the workers for a pitch; resolves (never rejects) once its buffer is cached. */
-  function request(midi: Midi, priority: number): Promise<void> {
+  function request(midi: Midi, priority: number, variant: Variant = VARIANT): Promise<void> {
     const r = renderer
-    if (buffers.has(midi) || !r) return Promise.resolve()
-    return r.render(midi, VARIANT, rate(), priority).then(
+    if (has(midi, variant) || !r) return Promise.resolve()
+    return r.render(midi, variant, rate(), priority).then(
       ({ samples, sampleRate }) => {
-        if (!buffers.has(midi)) buffers.set(midi, toBuffer(samples, sampleRate))
+        if (!has(midi, variant)) buffers.set(keyOf(midi, variant), toBuffer(samples, sampleRate))
       },
       () => {
         // The workers are gone: render inline from here on.
         if (renderer === r) renderer = null
-        if (priority === NOW) buffer(midi)
-        else warm([midi], priority)
+        if (priority === NOW && variant === VARIANT) buffer(midi, variant)
+        else warm([midi], priority, variant)
       },
     )
   }
 
   /** Render buffers ahead of need, without blocking the UI. */
-  function warm(midis: Iterable<Midi>, priority: number): void {
-    const todo = [...new Set(midis)].filter((m) => !buffers.has(m))
+  function warm(midis: Iterable<Midi>, priority: number, variant: Variant = VARIANT): void {
+    const todo = [...new Set(midis)].filter((m) => !has(m, variant))
     if (renderer) {
-      for (const m of todo) void request(m, priority)
+      for (const m of todo) void request(m, priority, variant)
       return
     }
+    const wants = todo.map((midi) => ({ midi, variant }))
     if (!graph) {
-      wanted.push(...todo)
+      wanted.push(...wants)
       return
     }
     // Inline fallback: one pitch per idle slice (a pitch can't be split), sooner ones first.
-    if (priority < LATER) warmQueue.unshift(...todo)
-    else warmQueue.push(...todo)
+    if (priority < LATER) warmQueue.unshift(...wants)
+    else warmQueue.push(...wants)
     if (warming || warmQueue.length === 0) return
     warming = true
     const pump = () => {
-      const m = warmQueue.shift()
-      if (m !== undefined) buffer(m)
+      const w = warmQueue.shift()
+      if (w !== undefined) buffer(w.midi, w.variant)
       if (warmQueue.length > 0) idle(pump)
       else warming = false
     }
     idle(pump)
+  }
+
+  /**
+   * The tab player's view of the cache. It never renders on the main thread while playing:
+   * `get` and `nearest` only look, and `ready` (used before a run starts) renders inline only
+   * when there are no workers at all.
+   */
+  const plucks: PluckCache = {
+    get: (midi, variant) => buffers.get(keyOf(midi, variant)) ?? null,
+    nearest(midi, variant) {
+      for (let d = 0; d <= NEAREST_SPAN; d++) {
+        for (const v of variant === VARIANT ? [variant] : [variant, VARIANT]) {
+          for (const m of d === 0 ? [midi] : [midi - d, midi + d]) {
+            const buffer = buffers.get(keyOf(m, v))
+            if (buffer) return { buffer, midi: m }
+          }
+        }
+      }
+      return null
+    },
+    warm: (midis, variant, priority) => warm(midis, priority, variant),
+    async ready(midis, variant, timeoutMs) {
+      const missing = () => [...new Set(midis)].filter((m) => !has(m, variant))
+      if (missing().length === 0) return
+      if (!renderer) {
+        for (const m of missing()) buffer(m, variant)
+        return
+      }
+      await Promise.race([Promise.all(missing().map((m) => request(m, NOW, variant))), wait(timeoutMs)])
+    },
   }
 
   /** Schedule strums relative to `at` (context time). Every buffer must already be cached. */
@@ -226,7 +274,7 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
   async function settle(g: Graph, b: Batch): Promise<void> {
     const started = performance.now()
     for (;;) {
-      const missing = [...new Set(b.strums.flatMap((s) => s.midis))].filter((m) => !buffers.has(m))
+      const missing = [...new Set(b.strums.flatMap((s) => s.midis))].filter((m) => !has(m))
       if (missing.length === 0) break
       if (!renderer || performance.now() - started >= STALL_MS) {
         for (const m of missing) buffer(m)
@@ -331,7 +379,7 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
         batch.strums.push(strum)
         return
       }
-      if (midis.every((m) => buffers.has(m))) return play(g, now, [strum])
+      if (midis.every((m) => has(m))) return play(g, now, [strum])
       if (!renderer) {
         // Inline: render everything first, then anchor, so the strum isn't smeared.
         for (const m of midis) buffer(m)
@@ -357,9 +405,7 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
     metronome,
     drone,
     createLooper: () => createLooper(mixGraph, { renderer: loops() }),
-    createTabPlayer: () => {
-      throw new Error('not implemented yet (tabs: audio lane)')
-    },
+    createTabPlayer: () => createTabPlayer({ graph: mixGraph, cache: plucks, lease: (onRevoked) => metronome.lease(onRevoked) }),
     mic: createMic(() => ensureGraph().ctx, metronome),
 
     timing() {
