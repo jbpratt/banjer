@@ -26,6 +26,7 @@ and PRs run install, typecheck, test, and build; a push to `main` then deploys `
 | `src/audio/` | Web Audio banjo synth, metronome, drone (`AudioEngine` in `types.ts`) |
 | `src/audio/ear/` | Listen's slow-down looper: stretch, resample, render worker, recording matcher |
 | `src/audio/listen/` | Mic capture and pure DSP: pitch, onsets, chord check, latency |
+| `src/audio/tab/` | Tab player: pure lookahead planner (`plan.ts`) and Web Audio wiring (`player.ts`) |
 | `src/ui/instrument/` | Fretboard, ChordDiagram, dev Gallery at `#gallery` (props in `types.ts`) |
 | `src/ui/controls/` | Explore controls: Toolbar, RootPicker, ChoiceChips/ChipSet, Segmented |
 | `src/app/` | Shell, Explore (`views/explore/`), metronome dock (`views/Metronome.tsx`), settings |
