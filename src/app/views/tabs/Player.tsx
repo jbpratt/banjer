@@ -141,6 +141,8 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
   const deckRef = useRef<HTMLDivElement>(null)
   /** What the sticky board covers at the top of the viewport (0 when it isn't sticky). */
   const coveredTop = useCallback(() => {
+    const bar = expandedBarRef.current
+    if (bar) return bar.getBoundingClientRect().bottom
     const d = deckRef.current
     if (!d || getComputedStyle(d).position !== 'sticky') return 0
     return d.getBoundingClientRect().bottom
@@ -456,6 +458,32 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     setFocus((f) => ({ field, ...(m !== undefined ? { measure: m } : {}), n: (f?.n ?? 0) + 1 }))
   }
   const [original, setOriginal] = useState(false)
+  // The staff filling the browser window (not the screen): a CSS overlay, left with Exit or Escape.
+  const [expanded, setExpanded] = useState(false)
+  const expandedBarRef = useRef<HTMLDivElement>(null)
+  const staffBoxRef = useRef<HTMLDivElement>(null)
+  const expandButtonRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!expanded) return
+    const root = document.documentElement
+    const was = root.style.overflow
+    root.style.overflow = 'hidden'
+    // Keys go to the staff (arrows move the cursor, Space plays).
+    staffBoxRef.current?.querySelector<HTMLElement>('[aria-roledescription="tab staff"]')?.focus({ preventScroll: true })
+    // Escape leaves the view first, before it can stop playback (capture runs ahead of the rest).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      setExpanded(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      root.style.overflow = was
+      window.removeEventListener('keydown', onKey, true)
+      expandButtonRef.current?.focus({ preventScroll: true })
+    }
+  }, [expanded])
   const [more, setMore] = useState(false)
   const warnings = useMemo(() => openWarnings(tab, tl?.warnings ?? [], edits.checked), [tab, tl, edits.checked])
   const flags = useMemo(() => staffFlags(tab.measures, warnings), [tab.measures, warnings])
@@ -648,7 +676,21 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
             />
           )}
 
-          <div className={styles.staffWrap}>
+          <div
+            ref={staffBoxRef}
+            className={styles.staffWrap}
+            data-expanded={expanded || undefined}
+            {...(expanded ? { role: 'region', 'aria-label': `${tab.title}, expanded` } : {})}
+          >
+            {expanded && (
+              <div ref={expandedBarRef} className={styles.expandedBar}>
+                <span className={styles.expandedTitle}>{tab.title}</span>
+                <button type="button" className={`${styles.chip} ${styles.small}`} aria-keyshortcuts="Escape" onClick={() => setExpanded(false)}>
+                  <span aria-hidden="true">✕</span> Exit
+                </button>
+                <Transport {...transport} layout="bar" />
+              </div>
+            )}
             <div className={styles.staffHead}>
               {playOrder && (
                 <p className={styles.playOrder}>
@@ -656,6 +698,17 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
                 </p>
               )}
               <p className={styles.groupHint}>Tap a note to start there · drag across bars to loop them</p>
+              {!expanded && (
+                <button
+                  ref={expandButtonRef}
+                  type="button"
+                  className={`${styles.chip} ${styles.small}`}
+                  title="Fill the browser window with the tab"
+                  onClick={() => setExpanded(true)}
+                >
+                  <span aria-hidden="true">⤢</span> Expand
+                </button>
+              )}
             </div>
             <TabStaff
               className={styles.staff}
@@ -699,7 +752,7 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
 
       <MoreSheet
         {...options}
-        open={more && !wide}
+        open={more && (!wide || expanded)}
         onClose={() => setMore(false)}
         original={original}
         onOriginal={() => setOriginal(!original)}

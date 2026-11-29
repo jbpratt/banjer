@@ -123,6 +123,15 @@ function Arc({ arc, M }: { arc: ArcBox; M: StaffMetrics }) {
   )
 }
 
+/** The nearest ancestor that scrolls vertically on its own, or null for the page. */
+function scrollParent(el: Element): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p
+  }
+  return null
+}
+
 export function TabStaff({
   measures,
   setup,
@@ -195,15 +204,18 @@ export function TabStaff({
     const svg = svgRef.current
     const line = L.lines[followLine]
     if (!svg || !line) return
+    // The page, or a scrolling box the staff sits in (an expanded view).
+    const scroller = scrollParent(svg)
+    const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight }
     const top = svg.getBoundingClientRect().top + line.labelTop
     const bottom = svg.getBoundingClientRect().top + line.stemBottom + M.footH
-    const covered = Math.max(0, coveredRef.current?.() ?? 0)
+    const covered = Math.max(view.top, coveredRef.current?.() ?? 0)
     const gap = 8
     // Already in place (or the whole line fits where it is and the next one shows too)? Leave it.
     if (top >= covered && top <= covered + gap * 3) return
     const lineH = bottom - top
-    if (top >= covered && bottom + lineH <= window.innerHeight) return
-    window.scrollBy({ top: top - covered - gap, behavior: reduced ? 'auto' : 'smooth' })
+    if (top >= covered && bottom + lineH <= view.bottom) return
+    ;(scroller ?? window).scrollBy({ top: top - covered - gap, behavior: reduced ? 'auto' : 'smooth' })
   }, [followLine, L, M.footH, reduced])
 
   // ── Pointer: click to seek, drag or Shift-click to select measures ──────────

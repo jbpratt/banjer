@@ -354,6 +354,60 @@
   min-width: 0;
 }
 
+/* Expanded: the staff fills the browser window (not the screen), scrolling on its own under a
+   slim transport bar. Above the app header and the metronome dock. */
+.staffWrap[data-expanded] {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) + 1);
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--layout-gutter) var(--space-6);
+  background: var(--color-surface);
+}
+
+.expandedBar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-inline: calc(-1 * var(--layout-gutter));
+  padding: var(--space-2) var(--layout-gutter);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+}
+
+/* Title, transport, Exit on one row; on phones the transport takes its own row under them. */
+.expandedBar .transport {
+  order: 1;
+  flex: 1 1 auto;
+}
+
+.expandedBar > button {
+  order: 2;
+}
+
+@container player (max-width: 37.5rem) {
+  .expandedBar .transport {
+    flex-basis: 100%;
+  }
+
+  .expandedBar > button {
+    order: 0;
+    margin-inline-start: auto;
+  }
+}
+
+.expandedTitle {
+  font-family: var(--font-serif);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
 .staff {
   min-width: 0;
 }
