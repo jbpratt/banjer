@@ -7,7 +7,7 @@ import { intervalLabel, pcOf, pitchClass, prettyNote, spell, spellDegree } from 
 import type { SpelledNote } from './pitch.ts'
 import { SCALES } from './scales.ts'
 import { keyName, TUNING_KEYS } from './setups.ts'
-import { TICKS_PER_QUARTER } from './timeline.ts'
+import { TICKS_PER_QUARTER, buildTimeline } from './timeline.ts'
 import { TUNINGS } from './tunings.ts'
 
 /** Repeat and volta marks on one measure, as the learner set them. */
@@ -236,12 +236,20 @@ export interface FormWarning extends TabWarning {
 const ORDINALS = ['', '1st', '2nd', '3rd', '4th'] as const
 const ordinal = (n: number) => ORDINALS[n] ?? `${n}th`
 
-/** Each measure's part letter: a part starts at the top and at each repeat start. */
-function partLetters(measures: readonly TabMeasure[]): string[] {
-  let k = -1
-  return measures.map((m, i) => {
-    if (i === 0 || m.repeatStart) k++
-    return String.fromCharCode(65 + Math.min(25, k))
+/**
+ * Each measure's part letter, from the timeline's parts (one source of truth: a pickup folds
+ * into A): the part where the measure first plays, else the letter of the measure before it.
+ */
+function partLetters(tab: Tab): string[] {
+  const tl = buildTimeline(tab)
+  const first = new Map<number, number>()
+  for (const p of tl.played) if (!first.has(p.measure)) first.set(p.measure, p.start)
+  let prev = 'A'
+  return tab.measures.map((_, i) => {
+    const start = first.get(i)
+    const part = start === undefined ? undefined : tl.parts.find((q) => start >= q.range.start && start < q.range.end)
+    prev = part?.label ?? prev
+    return prev
   })
 }
 
@@ -254,7 +262,7 @@ function partLetters(measures: readonly TabMeasure[]): string[] {
  */
 export function formWarnings(tab: Tab): FormWarning[] {
   const ms = tab.measures
-  const letters = partLetters(ms)
+  const letters = partLetters(tab)
   const out: FormWarning[] = []
   ms.forEach((m, i) => {
     const next = ms[i + 1]

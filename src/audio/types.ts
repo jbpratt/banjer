@@ -405,6 +405,8 @@ export interface TabPlayerState {
   click: TabClick
   /** Count-in bars before a play() from stopped. */
   countIn: number
+  /** True once playback stopped by reaching the end (not stop()); false again on play() or stop(). */
+  ended?: boolean
 }
 
 /** Where playback is, as heard. */

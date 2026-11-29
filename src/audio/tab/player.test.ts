@@ -279,6 +279,7 @@ describe('tab player', () => {
     expect(held()).toBe(false)
     expect(player.position()).toBeNull()
     expect(player.state().phase).toBe('stopped')
+    expect(player.state().ended).toBeFalsy()
     const count = notes().length
     await advance(ctx, 1000)
     expect(notes()).toHaveLength(count)
@@ -325,6 +326,12 @@ describe('tab player', () => {
     expect(phases).toEqual(['stopped', 'waiting', 'count-in', 'playing', 'stopped'])
     // The tune rang out on its own: no fade.
     expect(notes().at(-1)!.stopAt).toBe(Infinity)
+    // It says it reached the end, until the next play() or stop().
+    expect(player.state().ended).toBe(true)
+    player.play()
+    expect(player.state().ended).toBe(false)
+    player.stop()
+    expect(player.state()).toMatchObject({ phase: 'stopped', ended: false })
   })
 
   it('books further ahead while hidden', async () => {

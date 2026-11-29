@@ -69,10 +69,13 @@ export function Original({ loadPdf, measures, current, loop, onSeekMeasure }: Or
         if (!live) return
         if (!buf) return setStatus({ kind: 'gone' })
         const lib = await loadPdfjs()
+        // Left while pdf.js loaded: open nothing.
+        if (!live) return
         const t = lib.getDocument({ data: new Uint8Array(buf) })
         task = t
         const doc = await t.promise
         if (live) setStatus({ kind: 'ready', doc })
+        else void t.destroy()
       } catch {
         if (live) setStatus({ kind: 'error' })
       }

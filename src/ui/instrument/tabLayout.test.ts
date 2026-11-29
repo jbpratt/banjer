@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Tab, TabMeasure } from '../../domain/types.ts'
 import { SAMPLE_TAB } from '../../theory/sampleTab.ts'
 import {
+  beatWords,
   breakLines,
   eventAt,
   eventBox,
@@ -312,6 +313,27 @@ describe('words', () => {
     expect(s).toContain('slide from fret 2')
     expect(s).toContain('half note')
     expect(measureWords(M, 2, ctx)).toMatch(/Repeat ends\.$/)
+  })
+
+  it('counts beats in the bar’s own beat, as describeEvent does', () => {
+    // 6/8: eighth-note beats of 24 ticks. Tick 24 is beat 2, tick 36 is "beat 2 and".
+    const m68: TabMeasure = {
+      number: 1,
+      length: 144,
+      events: [
+        { tick: 0, duration: 24, notes: [{ string: 3, fret: 0 }] },
+        { tick: 24, duration: 12, notes: [{ string: 2, fret: 0 }] },
+        { tick: 36, duration: 12, notes: [{ string: 1, fret: 0 }] },
+      ],
+    }
+    const c = { ...ctx, timeSignature: { beats: 6, unit: 8 } }
+    expect(eventWords([m68], { measure: 0, event: 1 }, c)).toMatch(/^Measure 1, beat 2: /)
+    expect(eventWords([m68], { measure: 0, event: 2 }, c)).toMatch(/^Measure 1, beat 2 and: /)
+    expect(measureWords([m68], 0, c)).toMatch(/Beat 1: [^.]*\. Beat 2: [^;]*; and: /)
+    // 2/2: half-note beats; tick 96 is beat 2.
+    expect(eventWords(M, { measure: 1, event: 4 }, { ...ctx, timeSignature: { beats: 2, unit: 2 } })).toMatch(/^Measure 2, beat 2: brush/)
+    expect(beatWords(36, 24)).toBe('beat 2 and')
+    expect(beatWords(12)).toBe('beat 1 e')
   })
 })
 

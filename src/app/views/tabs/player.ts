@@ -1,9 +1,9 @@
 // Pure helpers for the tab player screen: prefs from a link, loops and seeks in play order,
 // the position readout, and the fretboard's markers. No React, no audio.
-import type { ModeId, Setup, StringNum, Tab, TabMeasure, TabWarning } from '../../../domain/types.ts'
+import type { ModeId, Setup, StringNum, Tab, TabMeasure } from '../../../domain/types.ts'
 import { TAB_LIMITS } from '../../../audio/index.ts'
-import { MODES, TUNINGS, degreeLabel, formMarks, formWarnings, neckFret, openMidi, pitchClass, prettyNote, soundingMidi, spellInKey } from '../../../theory/index.ts'
-import type { FormMarks, FormWarning, SpelledNote, TabEdits, TabTimeline, TickRange } from '../../../theory/index.ts'
+import { MODES, TUNINGS, degreeLabel, formMarks, neckFret, openMidi, pitchClass, prettyNote, rangeForMeasures, soundingMidi, spellInKey } from '../../../theory/index.ts'
+import type { FormMarks, SpelledNote, TabEdits, TabTimeline, TickRange } from '../../../theory/index.ts'
 import type { BrushHighlight, FretMarker, TabCursor } from '../../../ui/instrument/types.ts'
 import { formatRoute } from '../../routes.ts'
 import type { TabPrefs, TabQuery } from './tabTypes.ts'
@@ -122,6 +122,23 @@ export function cursorAt(tl: TabTimeline, played: number, event: number | null):
 }
 
 /**
+ * Where the cursor rests once playback stops. Stopped by hand: where it was heard. Reached the
+ * end: back to the loop's start (or the top), so Play plays the tune again, not its last note.
+ */
+export function cursorAfterStop(
+  tl: TabTimeline,
+  at: { played: number; event: number | null } | null,
+  ended: boolean,
+  loop: TickRange | null,
+): TabCursor | null {
+  if (ended) {
+    const i = playedOfTick(tl, loop?.start ?? 0)
+    return i === null ? { measure: 0, event: 0 } : cursorAt(tl, i, null)
+  }
+  return at ? cursorAt(tl, at.played, at.event) : null
+}
+
+/**
  * The play-order tick to start from for a printed cursor. A measure plays more than once in a
  * repeat: take the occurrence in the current pass (same pass as `current`), else the first one
  * inside the loop, else the first.
@@ -159,6 +176,26 @@ export function partRange(tl: TabTimeline, part: string): TickRange | null {
   return tl.parts.find((p) => p.label.toUpperCase() === part.toUpperCase())?.range ?? null
 }
 
+/**
+ * The play-order range a loop pref plays: a part (an unknown letter: the whole tune), or
+ * printed measures through rangeForMeasures. Null when the measures can't be looped (they
+ * aren't in the tune): the view must then turn looping off, never show a loop that isn't playing.
+ */
+export function loopRange(tl: TabTimeline, loop: TabPrefs['loop']): TickRange | null {
+  const l = loop ?? { part: 'all' }
+  if ('part' in l) return partRange(tl, l.part) ?? tl.range
+  return rangeForMeasures(tl, l.from, l.to)
+}
+
+/**
+ * Whether the player's click went off by itself (the dock's metronome took the click back)
+ * while the tab's Click pref is on: the pref must follow, so the button stays truthful and the
+ * next M or tap turns it on again.
+ */
+export function clickRevoked(wasOn: boolean | undefined, isOn: boolean | undefined, pref: boolean): boolean {
+  return pref && wasOn === true && isOn === false
+}
+
 /** "B part", "Whole tune", "m. 9–12". */
 export function loopLabel(loop: TabPrefs['loop']): string {
   if (!loop) return 'Whole tune'
@@ -180,23 +217,9 @@ export function loopWords(tl: TabTimeline | null, measures: readonly TabMeasure[
 
 // ── Warnings ─────────────────────────────────────────────────────────────────
 
-/** A warning as the panel lists it. */
-export type PanelWarning = TabWarning & Pick<FormWarning, 'fix'>
-
-/** The reader's warnings, then the form's, then the timeline's, minus those marked "looks right". */
-export function openWarnings(tab: Tab, timelineWarnings: readonly string[], checked: readonly string[] = []): PanelWarning[] {
-  const all: PanelWarning[] = [
-    ...tab.warnings,
-    ...formWarnings(tab),
-    ...timelineWarnings.map((text): PanelWarning => ({ id: `timeline:${text}`, text, field: 'repeats' })),
-  ]
-  const seen = new Set<string>()
-  return all.filter((w) => {
-    if (checked.includes(w.id) || seen.has(w.id)) return false
-    seen.add(w.id)
-    return true
-  })
-}
+export { panelWarnings as openWarnings } from './tabs.ts'
+export type { PanelWarning } from './tabs.ts'
+import type { PanelWarning } from './tabs.ts'
 
 /** Flags for the staff: printed index → reason. */
 export function staffFlags(measures: readonly TabMeasure[], warnings: readonly PanelWarning[]): Map<number, string> {

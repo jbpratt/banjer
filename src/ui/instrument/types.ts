@@ -150,6 +150,13 @@ export interface TabStaffProps {
   setup: Setup
   tonality?: { tonic: NoteName; mode: ModeId }
   labels?: 'degree' | 'note'
+  /**
+   * Semitones the tab sounds transposed. Names (open strings, announcements) are of the
+   * sounding pitch, spelled in `tonality`, which should then be the sounding key, as the board's.
+   */
+  transpose?: number
+  /** Beats in the announcement count the bar's beat (an eighth in 6/8). Default: quarters. */
+  timeSignature?: { beats: number; unit: number }
   /** Section letters at section starts (from tabParts). */
   parts?: readonly { start: number; label: string }[]
   /** Where play starts (stopped) or what is sounding (playing). */

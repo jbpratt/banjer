@@ -24,10 +24,18 @@ describe('original strip geometry', () => {
     const line = [0, 1, 2].map((i) => measures[i]!)
     expect(lineCrop(line, { width: 612, height: 792 })).toEqual({
       x: 48 - PAD.side,
-      y: 88 - PAD.top,
+      y: 88 - PAD.marks,
       width: 360 + 2 * PAD.side,
-      height: 32 + PAD.top + PAD.bottom,
+      height: 32 + PAD.marks + PAD.bottom,
     })
-    expect(lineCrop(line, { width: 410, height: 100 })).toEqual({ x: 40, y: 58, width: 370, height: 42 })
+    expect(lineCrop(line, { width: 410, height: 100 })).toEqual({ x: 40, y: 78, width: 370, height: 22 })
+  })
+
+  it('keeps the page header out of the first line, with volta room only where there is an ending', () => {
+    // Greasy Coat: the first staff's band starts at y 88; the header's last line ends at y 75.
+    const line = [0, 1, 2].map((i) => measures[i]!)
+    expect(lineCrop(line, { width: 612, height: 792 }).y).toBeGreaterThan(75)
+    const withEnding = [measures[0]!, { ...measures[1]!, endings: [1] }]
+    expect(lineCrop(withEnding, { width: 612, height: 792 }).y).toBe(88 - PAD.top)
   })
 })

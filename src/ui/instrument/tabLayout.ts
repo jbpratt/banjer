@@ -12,6 +12,7 @@ import {
   MODES,
   STRINGS,
   TICKS_PER_QUARTER,
+  barTicks,
   intervalLabel,
   pcOf,
   pitchClass,
@@ -873,6 +874,16 @@ export interface SpeechContext {
   setup: Setup
   tonality?: { tonic: NoteName; mode: ModeId }
   labels?: 'degree' | 'note'
+  /** Beats are counted in the bar's beat (an eighth in 6/8), as describeEvent does. Default 4/4. */
+  timeSignature?: { beats: number; unit: number }
+  /** Semitones the tab is transposed: names are of the sounding pitch (in `tonality`, the sounding key). */
+  transpose?: number
+}
+
+/** Ticks per spoken beat: the bar split into its printed beats. */
+function beatOf(ctx: SpeechContext): number {
+  const ts = ctx.timeSignature
+  return ts && ts.beats > 0 ? barTicks(ts) / ts.beats : TICKS_PER_QUARTER
 }
 
 /** 'C#' → 'C sharp', 'Bb' → 'B flat', 'F##' → 'F double sharp'. */
@@ -890,7 +901,7 @@ export function spokenDegree(d: string): string {
 
 /** The note's name and degree, spelled for the key: { name: 'C', degree: 'b3' }. */
 export function noteNames(n: TabNote, ctx: SpeechContext): { name: string; degree: string | null } {
-  const pc = pitchClass(soundingMidi(ctx.setup, { string: n.string, fret: n.fret }))
+  const pc = pitchClass(soundingMidi(ctx.setup, { string: n.string, fret: n.fret }) + (ctx.transpose ?? 0))
   const t = ctx.tonality
   if (!t) return { name: spell(pc), degree: null }
   const scale = MODES[t.mode].scale
@@ -923,13 +934,14 @@ export function noteWords(measures: readonly TabMeasure[], at: TabCursor, n: Tab
   return parts.join(', ')
 }
 
-const SUBBEAT: Record<number, string> = { 0: '', 12: 'e', 24: 'and', 36: 'a' }
+/** Quarters of a beat, as counted aloud: "1 e and a". */
+const SUBBEAT: Record<number, string> = { 0: '', 0.25: 'e', 0.5: 'and', 0.75: 'a' }
 
-/** "beat 2", "beat 2 and", "beat 3 e". */
+/** "beat 2", "beat 2 and", "beat 3 e", in beats of `beat` ticks (a quarter by default). */
 export function beatWords(tick: number, beat = TICKS_PER_QUARTER): string {
   const n = Math.floor(tick / beat) + 1
   const within = tick - (n - 1) * beat
-  const sub = beat === TICKS_PER_QUARTER ? SUBBEAT[within] : within === 0 ? '' : undefined
+  const sub = SUBBEAT[within / beat]
   return sub === undefined ? `beat ${n}, tick ${within}` : sub ? `beat ${n} ${sub}` : `beat ${n}`
 }
 
@@ -954,7 +966,7 @@ export function eventWords(measures: readonly TabMeasure[], at: TabCursor, ctx: 
   const m = measures[at.measure]
   const e = m?.events[at.event]
   if (!m || !e) return ''
-  return `Measure ${m.number}, ${beatWords(e.tick)}: ${eventNotesWords(measures, at, ctx)}`
+  return `Measure ${m.number}, ${beatWords(e.tick, beatOf(ctx))}: ${eventNotesWords(measures, at, ctx)}`
 }
 
 /**
@@ -975,15 +987,17 @@ export function measureWords(
   if (m.endings?.length) head.push(`${m.endings.map(ordinal).join(' and ')} ending`)
   if (m.repeatStart) head.push('repeat starts')
   const beats: string[] = []
+  const beat = beatOf(ctx)
+  const after = (tick: number) => beatWords(tick, beat).split(' ').slice(2).join(' ')
   let curBeat = -1
   for (const { e, i } of sortedEvents(m)) {
-    const b = Math.floor(e.tick / TICKS_PER_QUARTER)
+    const b = Math.floor(e.tick / beat)
     const words = eventNotesWords(measures, { measure: index, event: i }, ctx)
     if (b !== curBeat) {
-      const lead = e.tick % TICKS_PER_QUARTER === 0 ? `Beat ${b + 1}` : `Beat ${b + 1} ${beatWords(e.tick).split(' ').slice(2).join(' ')}`
+      const lead = e.tick % beat === 0 ? `Beat ${b + 1}` : `Beat ${b + 1} ${after(e.tick)}`
       beats.push(`${lead}: ${words}`)
       curBeat = b
-    } else beats[beats.length - 1] += `; ${beatWords(e.tick).split(' ').slice(2).join(' ') || 'then'}: ${words}`
+    } else beats[beats.length - 1] += `; ${after(e.tick) || 'then'}: ${words}`
   }
   const tail = m.repeatEnd ? [m.repeatTimes && m.repeatTimes > 2 ? `Repeat ends, play ${m.repeatTimes} times.` : 'Repeat ends.'] : []
   const body = beats.length ? beats.map((b) => `${b}.`) : ['Rest.']

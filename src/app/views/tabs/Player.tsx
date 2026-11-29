@@ -8,7 +8,6 @@ import {
   inferKey,
   locate,
   playOrderText,
-  rangeForMeasures,
   simplifyNote,
   soundingMidi,
   soundingAt,
@@ -30,6 +29,8 @@ import {
   brushOf,
   checkWarning,
   clampSpeed,
+  clickRevoked,
+  cursorAfterStop,
   cursorAt,
   editForms,
   exploreHref,
@@ -38,7 +39,8 @@ import {
   loopWords,
   measureIndex,
   openWarnings,
-  partRange,
+  loopLabel,
+  loopRange as resolveLoop,
   playedOfTick,
   positionText,
   positionWords,
@@ -123,32 +125,36 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
 
   // ── Prefs: the saved ones, with a link's query applied once per navigation ──
   const [prefs, setPrefs] = useState<TabPrefs>(() => applyQuery(meta.prefs, query))
+  const prefsRef = useRef(prefs)
+  prefsRef.current = prefs
   const [cursor, setCursor] = useState<TabCursor>(() => startCursor(tab.measures, query?.at))
   const appliedQuery = useRef<TabQuery | null>(query)
   const saveTimer = useRef<number | undefined>(undefined)
   const pendingSave = useRef<TabPrefs | null>(null)
   const onPrefsRef = useRef(onPrefs)
   onPrefsRef.current = onPrefs
+  const metaId = useRef(meta.id)
+  metaId.current = meta.id
 
   const save = useCallback((next: TabPrefs) => {
     pendingSave.current = next
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
       pendingSave.current = null
-      onPrefsRef.current(next)
+      onPrefsRef.current(metaId.current, next)
     }, SAVE_MS)
   }, [])
   // Flush on leaving, so the last change isn't lost.
   useEffect(
     () => () => {
       window.clearTimeout(saveTimer.current)
-      if (pendingSave.current) onPrefsRef.current(pendingSave.current)
+      if (pendingSave.current) onPrefsRef.current(metaId.current, pendingSave.current)
     },
     [],
   )
-  // Arriving by a link with a query: save what it set.
+  // Arriving by a link with a query: save what it set, at once, so the address keeps it.
   useEffect(() => {
-    if (query) save(applyQuery(meta.prefs, query))
+    if (query) onPrefsRef.current(metaId.current, applyQuery(meta.prefs, query))
     // Once, on arrival; later queries are handled below.
   }, [])
   // A new link to this same tab while it's open.
@@ -204,13 +210,10 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     return from === null || to === null ? null : { from, to }
   }, [prefs.loop, tab.measures])
 
-  const loopRange = useMemo((): TickRange | null => {
-    if (!tl || !prefs.loopOn) return null
-    const l = prefs.loop ?? { part: 'all' }
-    if ('part' in l) return partRange(tl, l.part) ?? tl.range
-    // rangeForMeasures takes printed measure numbers, which is what the pref holds.
-    return loopIdx ? rangeForMeasures(tl, l.from, l.to) : null
-  }, [tl, prefs.loopOn, prefs.loop, loopIdx])
+  const loopRange = useMemo((): TickRange | null => (tl && prefs.loopOn ? resolveLoop(tl, prefs.loop) : null), [tl, prefs.loopOn, prefs.loop])
+
+  const loopRangeRef = useRef(loopRange)
+  loopRangeRef.current = loopRange
 
   const staffLoop = prefs.loopOn ? (loopIdx ?? (tl ? loopMeasures(tl, loopRange ?? tl.range) : null)) : null
 
@@ -224,6 +227,16 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
   useEffect(() => player?.setCountIn(prefs.countIn), [player, prefs.countIn])
   const { subdivision, accent } = settings.metronome
   useEffect(() => player?.setClick({ on: prefs.click, subdivision, accent }), [player, prefs.click, subdivision, accent])
+  // The dock took the click back mid-tune: the Click pref follows the player.
+  const clickOn = st?.click.on
+  const wasClickOn = useRef(clickOn)
+  useEffect(() => {
+    const was = wasClickOn.current
+    wasClickOn.current = clickOn
+    if (!clickRevoked(was, clickOn, prefsRef.current.click)) return
+    updatePrefs({ click: false })
+    say('Click off: the metronome has it')
+  }, [clickOn, updatePrefs])
   const [banjo, setBanjo] = useState(true)
   useEffect(() => player?.setLevel(banjo ? 1 : 0), [player, banjo])
 
@@ -264,18 +277,25 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     if (playing === wasPlaying.current) return
     wasPlaying.current = playing
     if (playing || !tl) return
-    // Stopped (by hand or at the end): the cursor stays where it was heard.
+    // Stopped by hand: the cursor stays where it was heard. At the end: back to the top.
     const at = nowRef.current
-    if (at) {
-      setCursor(cursorAt(tl, at.played, at.event))
-      say(`Stopped at ${positionWords(tl, at.played)}`)
-    }
+    const ended = !!player?.state().ended
+    const next = cursorAfterStop(tl, at, ended, loopRangeRef.current)
+    if (next) setCursor(next)
+    if (ended) say('End of tune')
+    else if (at) say(`Stopped at ${positionWords(tl, at.played)}`)
     setNow(null)
     setCountIn(0)
-  }, [playing, tl])
+  }, [playing, tl, player])
   useEffect(() => {
     if (st?.phase === 'count-in') say('Count-in')
   }, [st?.phase])
+  // A loop that doesn’t resolve (a link to measures this tab lacks) never shows as on.
+  useEffect(() => {
+    if (!tl || !prefs.loopOn || loopRange) return
+    updatePrefs({ loopOn: false })
+    say(`Can’t loop ${loopLabel(prefs.loop)}: those measures aren’t in this tab. Loop off`)
+  }, [tl, prefs.loopOn, prefs.loop, loopRange, updatePrefs])
 
   // Keep the screen on while a tab plays.
   useEffect(() => {
@@ -554,8 +574,11 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
         className={styles.staff}
         measures={tab.measures}
         setup={tab.setup}
-        tonality={{ tonic: simplifyNote(key.tonic), mode: key.mode }}
+        // The sounding key, as the board and Explore link use: names are what you hear.
+        tonality={{ tonic: simplifyNote(soundKey.tonic), mode: soundKey.mode }}
+        transpose={prefs.semi}
         labels={labels}
+        timeSignature={tab.timeSignature}
         {...(parts ? { parts } : {})}
         cursor={shown}
         playing={playing}
@@ -573,7 +596,14 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
       />
 
       {original && (
-        <Original loadPdf={loadPdf} measures={tab.measures} pages={tab.pages} current={shown.measure} onSeekMeasure={(i) => seek({ measure: i, event: 0 })} />
+        <Original
+          loadPdf={loadPdf}
+          measures={tab.measures}
+          pages={tab.pages}
+          current={shown.measure}
+          loop={staffLoop ? { start: staffLoop.from, end: staffLoop.to } : null}
+          onSeekMeasure={(i) => seek({ measure: i, event: 0 })}
+        />
       )}
 
       {playOrder && <p className={styles.playOrder}>Plays: {playOrder}</p>}

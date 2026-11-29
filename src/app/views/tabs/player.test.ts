@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_TAB, SAMPLE_TAB_ORDER } from '../../../theory/sampleTab.ts'
-import { formWarnings } from '../../../theory/index.ts'
+import { buildTimeline, formWarnings, prettyNote, simplifyNote, transposeInfo } from '../../../theory/index.ts'
+import { noteNames } from '../../../ui/instrument/tabLayout.ts'
 import type { PlayedMeasure, TabTimeline, TimelineEvent } from '../../../theory/index.ts'
 import {
   applyQuery,
@@ -14,10 +15,13 @@ import {
   fifthWithCapo,
   brushOf,
   clampSpeed,
+  clickRevoked,
+  cursorAfterStop,
   cursorAt,
   exploreHref,
   loopLabel,
   loopMeasures,
+  loopRange,
   loopWords,
   openWarnings,
   parseLoop,
@@ -124,6 +128,14 @@ describe('play order', () => {
     expect(cursorAt(tl, 3, null)).toEqual({ measure: 0, event: 0 })
   })
 
+  it('rests the cursor where it was heard after a stop, and back at the top after the end', () => {
+    const at = { played: 10, event: tl.played[10]!.firstEvent }
+    expect(cursorAfterStop(tl, at, false, null)).toEqual({ measure: 6, event: 0 })
+    expect(cursorAfterStop(tl, null, false, null)).toBeNull()
+    expect(cursorAfterStop(tl, at, true, null)).toEqual({ measure: 0, event: 0 })
+    expect(cursorAfterStop(tl, at, true, partRange(tl, 'B'))).toEqual({ measure: 4, event: 0 })
+  })
+
   it('seeks to the occurrence in the current pass, else the first in the loop', () => {
     // m. 1, event 3 (tick 96): first time at 96, second time at 3 bars + 96.
     expect(seekTick(tl, { measure: 0, event: 3 }, null, null)).toBe(96)
@@ -142,6 +154,28 @@ describe('play order', () => {
     expect(loopLabel(null)).toBe('Whole tune')
     expect(loopWords(tl, SAMPLE_TAB.measures, { part: 'B' })).toBe('B part, measures 4 to 7')
     expect(loopWords(tl, SAMPLE_TAB.measures, { from: 2, to: 3 })).toBe('measures 2 to 3')
+  })
+
+  it('plays every measure loop that is in the tune, and none that isn’t', () => {
+    const real = buildTimeline(SAMPLE_TAB)
+    expect(loopRange(real, { from: 3, to: 4 })).toEqual({ start: 2 * 192, end: 6 * 192 })
+    expect(loopRange(real, { from: 6, to: 7 })).toEqual({ start: 7 * 192, end: 11 * 192 })
+    expect(loopRange(real, { from: 1, to: 7 })).toEqual(real.range)
+    expect(loopRange(real, { part: 'B' })).toEqual(partRange(real, 'B'))
+    expect(loopRange(real, { part: 'Z' })).toEqual(real.range)
+    expect(loopRange(real, null)).toEqual(real.range)
+    // Not in the tune: the view turns looping off.
+    expect(loopRange(real, { from: 8, to: 12 })).toBeNull()
+  })
+})
+
+describe('click', () => {
+  it('follows the player when the dock takes the click back, and only then', () => {
+    expect(clickRevoked(true, false, true)).toBe(true) // revoked mid-tune: pref goes off
+    expect(clickRevoked(true, false, false)).toBe(false) // we turned it off ourselves
+    expect(clickRevoked(undefined, false, true)).toBe(false) // first state, before setClick lands
+    expect(clickRevoked(false, false, true)).toBe(false)
+    expect(clickRevoked(false, true, true)).toBe(false)
   })
 })
 
@@ -202,6 +236,21 @@ describe('header and board', () => {
     ])
     const up = boardMarkers(tab, { active: [{ string: 3, fret: 3 }], next: [], dim: [] }, { tonic: 'B', mode: 'dorian' }, 2, 'note')
     expect(up[0]).toMatchObject({ pos: { string: 3, fret: 3 }, label: 'D', altLabel: '♭3', midi: 62 })
+  })
+
+  it('spells the staff in the sounding key under a transpose, as the board does', () => {
+    // A dorian at −1 sounds in A♭ dorian: flats on both, never G♯ on one and A♭ on the other.
+    const tab = { ...SAMPLE_TAB, setup: sawmill }
+    for (const semi of [-1, 1, 2, 5]) {
+      const sound = { tonic: transposeInfo(sawmill, semi, key).key, mode: key.mode }
+      const ctx = { setup: sawmill, tonality: { tonic: simplifyNote(sound.tonic), mode: sound.mode }, transpose: semi, labels: 'note' as const }
+      for (const m of tab.measures)
+        for (const e of m.events)
+          for (const n of e.notes) {
+            const [marker] = boardMarkers(tab, { active: [n], next: [], dim: [] }, sound, semi, 'note')
+            expect(prettyNote(noteNames(n, ctx).name)).toBe(marker!.label)
+          }
+    }
   })
 
   it('sizes the board window and shows a brush', () => {

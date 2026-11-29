@@ -414,6 +414,56 @@ describe('metronome wiring', () => {
       expect([ticks.filter((t) => t === null).length, booked.filter((c) => c === null).length]).toEqual(counts)
     })
 
+    it('picks an interrupted free pulse up again on release, on its grid, with no burst', async () => {
+      const { ctx, m, booked } = setup()
+      m.start(cfg({ bpm: 120 })) // clicks at 0.05 + 0.5k
+      await advance(ctx, 100)
+      const lease = m.lease(() => {})
+      lease.book(click(0.6))
+      await advance(ctx, 1500) // a count-in's worth
+      m.update(cfg({ bpm: 120, subdivision: 2 })) // a dock change while lent applies on resume
+      const now = ctx.currentTime
+      const before = booked.length
+      lease.release()
+      expect(m.isRunning()).toBe(true)
+      await advance(ctx, 1000)
+      const after = booked.slice(before).filter((c): c is ScheduledClick => c !== null)
+      expect(after.length).toBeGreaterThan(0)
+      expect(after[0]!.time).toBeGreaterThanOrEqual(now)
+      // On the old grid (0.05 + 0.25k now at eighths), never more than one click per slot.
+      for (const c of after) {
+        const slot = (c.time - 0.05) / 0.25
+        expect(slot - Math.round(slot)).toBeCloseTo(0, 6)
+      }
+      expect(gaps(after.map((c) => ({ ...c, kind: 'beat' as const })))).toEqual(close(Array(after.length - 1).fill(0.25)))
+    })
+
+    it('stays stopped after release when start() or stop() intervened, and resumes across a lease handoff', async () => {
+      const { ctx, m } = setup()
+      m.start(cfg())
+      const a = m.lease(() => {})
+      m.stop()
+      a.release()
+      expect(m.isRunning()).toBe(false)
+
+      m.start(cfg())
+      const b = m.lease(() => {})
+      const c = m.lease(() => {}) // revokes b; the pulse b interrupted carries over to c
+      b.release()
+      expect(m.isRunning()).toBe(true) // c still holds it
+      c.release()
+      expect(m.isRunning()).toBe(true)
+      const n = ctx.started.length
+      await advance(ctx, 600)
+      expect(ctx.started.length).toBeGreaterThan(n)
+
+      // A lease with no free pulse before it gives back silence.
+      m.stop()
+      const d = m.lease(() => {})
+      d.release()
+      expect(m.isRunning()).toBe(false)
+    })
+
     it('a new lease revokes the old one', () => {
       const { m } = setup()
       let revoked = 0

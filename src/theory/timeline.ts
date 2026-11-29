@@ -79,7 +79,10 @@ export interface GridClick {
   sub: number
 }
 
-/** A repeated section (A part, B part) with all its passes, or the whole tune if there are no repeats. */
+/**
+ * A repeated section (A part, B part) with all its passes, or the whole tune if there are no
+ * repeats. A pickup before the first part belongs to it.
+ */
 export interface TimelinePart {
   /** "A", "B", … in order of appearance. */
   label: string
@@ -284,6 +287,15 @@ export function buildTimeline(tab: Tab): TabTimeline {
   }
   const lastPart = parts.at(-1)
   if (lastPart) lastPart.range.end = at
+  // A pickup alone before the first part (a short first measure, then a repeat start) is the
+  // lead-in to that part, not a part of its own.
+  const lead = played[0]
+  const second = parts[1]
+  if (lead && second && lead.measure === 0 && lead.length < bar && second.range.start === lead.start + lead.length) {
+    second.range.start = 0
+    parts.shift()
+    parts.forEach((p, k) => (p.label = String.fromCharCode(65 + k)))
+  }
 
   return {
     setup: tab.setup,
@@ -364,6 +376,12 @@ export function soundingAt(tl: TabTimeline, tick: number): TimelineNote[] {
 /**
  * Play-order range from printed measure `first` through `last` (inclusive). In a repeat these
  * occur more than once: `occurrence` 0 is the first pass, 1 the second. Null if not found.
+ *
+ * A straight run (no jump back between them) is preferred. When the measures are never a
+ * straight run in play order (SAMPLE_TAB's 3–4 plays 3, 1, 2, 4), it's the shortest span from
+ * an occurrence of `first` to the end of an occurrence of `last` at or after it that plays
+ * every printed measure from `first` to `last` (so 1–7 is the whole tune), else the shortest
+ * span at all; `occurrence` doesn't apply there.
  */
 export function rangeForMeasures(tl: TabTimeline, first: number, last: number, occurrence = 0): TickRange | null {
   if (last < first) return null
@@ -382,7 +400,24 @@ export function rangeForMeasures(tl: TabTimeline, first: number, last: number, o
     if (end.number !== last) continue
     if (found++ === occurrence) return { start: ps[i]!.start, end: end.start + end.length }
   }
-  return null
+  if (found > 0) return null
+  // No straight run: the shortest span, preferring one that plays every measure between.
+  const want = new Set(ps.map((p) => p.number).filter((n) => n >= first && n <= last))
+  let best: { range: TickRange; full: boolean } | null = null
+  for (let i = 0; i < ps.length; i++) {
+    if (ps[i]!.number !== first) continue
+    const seen = new Set<number>()
+    for (let j = i; j < ps.length; j++) {
+      const p = ps[j]!
+      seen.add(p.number)
+      if (p.number !== last) continue
+      const range = { start: ps[i]!.start, end: p.start + p.length }
+      const full = [...want].every((n) => seen.has(n))
+      const shorter = !best || range.end - range.start < best.range.end - best.range.start
+      if (!best || (full && !best.full) || (full === best.full && shorter)) best = { range, full }
+    }
+  }
+  return best?.range ?? null
 }
 
 /**

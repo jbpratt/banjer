@@ -308,7 +308,7 @@ export function createTabPlayer(opts: TabPlayerOptions): TabPlayer {
     plan = null
     ended = false
     releaseLease()
-    setState({ phase: 'stopped' })
+    setState({ phase: 'stopped', ended: true })
   }
 
   function wake(): void {
@@ -381,6 +381,7 @@ export function createTabPlayer(opts: TabPlayerOptions): TabPlayer {
       from = clamp(Number.isFinite(from) ? from : 0, tl.range.start, Math.max(tl.range.start, tl.range.end - 1))
       if (loop && (from < loop.start || from >= loop.end)) from = loop.start
       halt()
+      if (snapshot.ended) setState({ ended: false })
       // Resume inside the gesture, even if sound starts later (after renders land).
       const c = ctx()
       if (c.state !== 'running') void c.resume().catch(() => {})
@@ -401,7 +402,7 @@ export function createTabPlayer(opts: TabPlayerOptions): TabPlayer {
     stop() {
       if (disposed) return
       halt()
-      if (snapshot.phase !== 'stopped') setState({ phase: 'stopped' })
+      if (snapshot.phase !== 'stopped' || snapshot.ended) setState({ phase: 'stopped', ended: false })
     },
 
     setTempo(bpm) {

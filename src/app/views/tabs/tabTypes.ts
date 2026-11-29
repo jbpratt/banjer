@@ -60,7 +60,8 @@ export interface PlayerProps {
   record: TabRecord
   /** The route's query, applied once per navigation; null when the link had none. */
   query: TabQuery | null
-  onPrefs: (prefs: TabPrefs) => void
+  /** Save this tab's prefs. Carries the id, so a late flush (on leaving) lands on the right tab. */
+  onPrefs: (id: string, prefs: TabPrefs) => void
   onEdits: (edits: TabEdits) => void
   /** The original PDF bytes (null if the browser cleared them). */
   loadPdf: () => Promise<ArrayBuffer | null>
