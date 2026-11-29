@@ -34,7 +34,10 @@ export interface AudioEngine {
    * neck in the background anyway; this just picks the order.
    */
   prewarm(midis: Iterable<Midi>): void
-  /** Fade out everything sounding. Also drops auditions still waiting on their buffers. */
+  /**
+   * Fade out everything sounding. Also drops auditions still waiting on their buffers. The
+   * backdrops (metronome, drone, loopers, tab players) carry on.
+   */
   stop(): void
   /** Master volume, 0–1. */
   setVolume(volume: number): void
@@ -205,11 +208,12 @@ export interface Metronome {
    */
   update(config: MetronomeConfig): void
   stop(): void
+  /** True while clicking, including while a tab player holds the click (its count-in or click). */
   isRunning(): boolean
   /**
    * Called for each click near the moment it is heard (output latency included), for beat
-   * lights only; sound is never driven by this. Also called with null on stop. Returns an
-   * unsubscriber.
+   * lights only; sound is never driven by this. Also called with null on stop. A tab player's
+   * clicks are reported here too. Returns an unsubscriber.
    */
   onTick(fn: (tick: Tick | null) => void): () => void
   /**

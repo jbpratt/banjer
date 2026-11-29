@@ -73,7 +73,8 @@ quality. Claude extends it as the learner's theory grows.
   | Content | `content/` | The chord-shape library. Authored by Claude. |
 
 - **Schedule sound on the audio clock.** Notes start at `AudioContext` times (use
-  `audition`'s `delayMs`), never via `setTimeout`.
+  `audition`'s `delayMs`, or a lookahead scheduler that books ahead on that clock, as the
+  metronome and tab player do), never via `setTimeout`.
 - **Static-build friendly.** No backend; settings (including Explore's tuning) live in
   `localStorage`.
 
