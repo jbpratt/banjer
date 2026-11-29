@@ -52,10 +52,12 @@ export function installEscapeStop(): () => void {
   return () => window.removeEventListener('keydown', onKey)
 }
 
-// ── Screen wake lock while the metronome runs ──────────────────────────────
+// ── Screen wake lock while the metronome or a tab plays ────────────────────
 
 let wakeLock: WakeLockSentinel | null = null
 let wantWakeLock = false
+/** Who wants the screen on besides the metronome (a playing tab). */
+const wakeHolders = new Set<string>()
 /** A request in flight, so start → stop → start doesn't send a second one. */
 let wakeLockPending = false
 
@@ -84,6 +86,7 @@ function requestWakeLock(): void {
 }
 
 function releaseWakeLock(): void {
+  if (wakeHolders.size > 0) return
   wantWakeLock = false
   const lock = wakeLock
   wakeLock = null
@@ -92,8 +95,23 @@ function releaseWakeLock(): void {
 
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && engine?.metronome.isRunning()) requestWakeLock()
+    if (document.visibilityState === 'visible' && (wakeHolders.size > 0 || engine?.metronome.isRunning())) requestWakeLock()
   })
+}
+
+/**
+ * Keep the screen on while `holder` wants it (a tab playing on a music stand), alongside the
+ * metronome's own hold. Released once no holder and no running metronome wants it.
+ */
+export function holdWakeLock(holder: string, on: boolean): void {
+  if (on) {
+    wakeHolders.add(holder)
+    wantWakeLock = true
+    requestWakeLock()
+    return
+  }
+  if (!wakeHolders.delete(holder) || wakeHolders.size > 0) return
+  if (!engine?.metronome.isRunning()) releaseWakeLock()
 }
 
 // ── Metronome ──────────────────────────────────────────────────────────────
@@ -142,6 +160,7 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     engine?.stop()
     engine?.metronome.stop()
+    wakeHolders.clear()
     releaseWakeLock()
   })
 }
