@@ -593,7 +593,14 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
       />
 
       {original && (
-        <Original loadPdf={loadPdf} measures={tab.measures} pages={tab.pages} current={shown.measure} onSeekMeasure={(i) => seek({ measure: i, event: 0 })} />
+        <Original
+          loadPdf={loadPdf}
+          measures={tab.measures}
+          pages={tab.pages}
+          current={shown.measure}
+          loop={staffLoop ? { start: staffLoop.from, end: staffLoop.to } : null}
+          onSeekMeasure={(i) => seek({ measure: i, event: 0 })}
+        />
       )}
 
       {playOrder && <p className={styles.playOrder}>Plays: {playOrder}</p>}
