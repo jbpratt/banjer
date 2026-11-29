@@ -23,6 +23,7 @@ import {
 import type { SpelledNote, TriadForm } from '../../../theory/index.ts'
 import { ChoiceChips } from '../../../ui/controls/Chips.tsx'
 import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
+import { ExploreLayout } from './ExploreLayout.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
 import type { SetupDisclosure } from '../../../ui/controls/Toolbar.tsx'
 import { ChordDiagram, Fretboard, chordWindow } from '../../../ui/instrument/index.ts'
@@ -194,39 +195,69 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
     : `, spiked at fret ${nut}`
 
   return (
-    <>
-      <Toolbar
-        disclosure={disclosure}
-        subject={
-          <RootPicker
-            legend="Root"
-            value={root}
-            onChange={(r) => choose(r, quality)}
-            canRespell={(twin) => labRoot(twin, quality) === twin}
+    <ExploreLayout
+      controls={
+        <>
+          <Toolbar
+            disclosure={disclosure}
+            subject={
+              <RootPicker
+                legend="Root"
+                value={root}
+                onChange={(r) => choose(r, quality)}
+                canRespell={(twin) => labRoot(twin, quality) === twin}
+              />
+            }
+            detail={
+              <ChoiceChips
+                legend="Quality"
+                groups={QUALITY_CHIPS}
+                value={quality}
+                onChange={(q) => choose(root, q)}
+              />
+            }
+            setup={controls}
           />
-        }
-        detail={
-          <ChoiceChips
-            legend="Quality"
-            groups={QUALITY_CHIPS}
-            value={quality}
-            onChange={(q) => choose(root, q)}
-          />
-        }
-        setup={controls}
-      />
+        </>
+      }
+      intro={
+        <>
+          <div className={styles.ruleHead}>
+            <h2 className={styles.ruleTitle}>
+              {title} <span className={styles.formula}>{formulaText(quality)}</span>
+            </h2>
+            <p className={styles.spelling}>{spellingText(root, quality)}</p>
+            <p className={styles.ruleText}>{QUALITY_RULES[quality]}</p>
+          </div>
 
-      <div className={styles.rule}>
-        <h2 className={styles.ruleTitle}>
-          {title} <span className={styles.formula}>{formulaText(quality)}</span>
-        </h2>
-        <p className={styles.spelling}>{spellingText(root, quality)}</p>
+        </>
+      }
+      board={
+        <>
+          <div className={styles.board}>
+            <Fretboard
+              setup={setup}
+              markers={markers}
+              frets={boardFrets}
+              leftHanded={leftHanded}
+              {...(focus ? { focus } : {})}
+              {...(brushMark ? { brush: brushMark } : {})}
+              onSelect={tap}
+              label={`${title} shapes up the neck${sel?.voicing ? `; selected shape at ${cardPosition(sel)}` : ''}${lens ? `; the brush hits strings ${lens.strings.join(' and ')}` : ''}`}
+            />
+          </div>
+          <p className={viewStyles.meta} role="status" aria-live="polite">
+            {heard || 'Click a note to hear it.'}
+          </p>
+        </>
+      }
+    >
+      <div className={styles.ruleNotes}>
         {capoName && (
           <p className={viewStyles.meta}>
             {title} · {capoName}. Frets count from the capo, as in tab.
           </p>
         )}
-        <p>{QUALITY_RULES[quality]}</p>
         {same.length > 0 && (
           <p className={viewStyles.meta}>
             Same notes as:{' '}
@@ -256,59 +287,10 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
           {droneFits ? `fits as the ${degreeText(drone!)}; let it ring.` : 'not in this chord; skip it or fret it.'}
         </p>
       </div>
-
-      <div className={styles.board}>
-        <Fretboard
-          setup={setup}
-          markers={markers}
-          frets={boardFrets}
-          leftHanded={leftHanded}
-          {...(focus ? { focus } : {})}
-          {...(brushMark ? { brush: brushMark } : {})}
-          onSelect={tap}
-          label={`${title} shapes up the neck${sel?.voicing ? `; selected shape at ${cardPosition(sel)}` : ''}${lens ? `; the brush hits strings ${lens.strings.join(' and ')}` : ''}`}
-        />
-      </div>
-      <p className={viewStyles.meta} role="status" aria-live="polite">
-        {heard || 'Click a note to hear it.'}
-      </p>
       <p className={viewStyles.meta}>
         Bold: the selected shape. Faint: the same chord elsewhere on the neck. Dashed: where a moved note sat in the major
         shape.
       </p>
-
-      {sel?.voicing && (
-        <MicChordCheck
-          key={`${chordKey}|${sel.voicing.frets.join('-')}`}
-          setup={setup}
-          frets={sel.voicing.frets}
-          root={root}
-          quality={quality}
-          title={title}
-          shape={`${cardName(sel)}, ${cardPosition(sel)}`}
-        />
-      )}
-
-      {lens && sel?.voicing && (
-        <>
-          <BrushPanel
-            lens={lens}
-            root={root}
-            quality={quality}
-            where={`${cardName(sel)}, ${cardPosition(sel)}`}
-            reach={reach}
-            onReach={setReach}
-          />
-          <TuningCompare
-            setup={setup}
-            frets={sel.voicing.frets}
-            root={root}
-            quality={quality}
-            droneFits={droneFits}
-            strum={strumStyle}
-          />
-        </>
-      )}
 
       <h2 className={viewStyles.sectionTitle}>Up the neck, from the major shapes</h2>
       <p className={viewStyles.meta}>Ringed: the note that moved, where it lands. Under each name: the major shape it started from.</p>
@@ -379,6 +361,39 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
         })}
       </ol>
 
+      {sel?.voicing && (
+        <MicChordCheck
+          key={`${chordKey}|${sel.voicing.frets.join('-')}`}
+          setup={setup}
+          frets={sel.voicing.frets}
+          root={root}
+          quality={quality}
+          title={title}
+          shape={`${cardName(sel)}, ${cardPosition(sel)}`}
+        />
+      )}
+
+      {lens && sel?.voicing && (
+        <>
+          <BrushPanel
+            lens={lens}
+            root={root}
+            quality={quality}
+            where={`${cardName(sel)}, ${cardPosition(sel)}`}
+            reach={reach}
+            onReach={setReach}
+          />
+          <TuningCompare
+            setup={setup}
+            frets={sel.voicing.frets}
+            root={root}
+            quality={quality}
+            droneFits={droneFits}
+            strum={strumStyle}
+          />
+        </>
+      )}
+
       <h2 className={viewStyles.sectionTitle}>From the shape library</h2>
       {library.length === 0 ? (
         <p className={viewStyles.meta}>No library shapes for {title} in {TUNINGS[tuning].name} yet.</p>
@@ -400,6 +415,6 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
           ))}
         </ul>
       )}
-    </>
+    </ExploreLayout>
   )
 }

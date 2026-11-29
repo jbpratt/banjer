@@ -6,6 +6,7 @@ import type { ModeChord, ModeId, SpelledNote } from '../../../theory/index.ts'
 import { ChipGroup, ChipSet, ToggleChip } from '../../../ui/controls/Chips.tsx'
 import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { Segmented } from '../../../ui/controls/Segmented.tsx'
+import { ExploreLayout } from './ExploreLayout.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
 import type { SetupDisclosure } from '../../../ui/controls/Toolbar.tsx'
 import { Fretboard, PitchRing } from '../../../ui/instrument/index.ts'
@@ -144,21 +145,53 @@ export function KeyView({ content, setup, strum: strumStyle, keyName, keyMode, l
     formatRoute({ view: 'explore', mode: 'keys', subject: key, ...(mode !== 'major' ? { keyMode: mode } : {}) })
 
   return (
-    <>
-      <Toolbar
-        disclosure={disclosure}
-        subject={<RootPicker legend="Key" value={keyName} onChange={(n) => onKey(n, keyMode)} suffix={` ${keyMode}`} />}
-        detail={<Segmented legend="Mode" options={MODE_OPTIONS} value={keyMode} onChange={(m) => onKey(keyName, m)} />}
-        setup={controls}
-      />
-
-      <h2 className={viewStyles.sectionTitle}>{title} scale</h2>
-      {capoName && (
+    <ExploreLayout
+      controls={
+        <>
+          <Toolbar
+            disclosure={disclosure}
+            subject={<RootPicker legend="Key" value={keyName} onChange={(n) => onKey(n, keyMode)} suffix={` ${keyMode}`} />}
+            detail={<Segmented legend="Mode" options={MODE_OPTIONS} value={keyMode} onChange={(m) => onKey(keyName, m)} />}
+            setup={controls}
+          />
+        </>
+      }
+      intro={
+        <>
+          <h2 className={viewStyles.sectionTitle}>{title} scale</h2>
+          {capoName && (
+            <p className={viewStyles.meta}>
+              {keyTitle} · {capoName}. Frets count from the capo, as in tab.
+            </p>
+          )}
+        </>
+      }
+      board={
+        <>
+          <div className={styles.board}>
+            <Fretboard
+              setup={setup}
+              markers={markers}
+              frets={BOARD_FRETS}
+              leftHanded={leftHanded}
+              onSelect={tap}
+              label={`${title} scale numbered by degree${focus && focusSymbol ? `, ${focus.seventh ? focus.chord.numeral7 : focus.chord.numeral} (${prettyNote(focusSymbol)}) highlighted` : ''}`}
+            />
+          </div>
+          <p className={styles.keyChord} aria-live="polite">
+            {focus && keyChordText(info, focus.chord, focus.seventh, keyMode)}
+          </p>
+          <p className={viewStyles.meta} role="status" aria-live="polite">
+            {heard || 'Click a note to hear it.'}
+          </p>
+        </>
+      }
+    >
+      {focusSymbol && (
         <p className={viewStyles.meta}>
-          {keyTitle} · {capoName}. Frets count from the capo, as in tab.
+          <a href={formatRoute({ view: 'explore', mode: 'chords', subject: focusSymbol })}>Open {prettyNote(focusSymbol)} in the chord lab →</a>
         </p>
       )}
-      <JamPanel info={info} mode={keyMode} setup={setup} />
 
       <div className={styles.keyLayout}>
         <div className={styles.keyMain}>
@@ -294,27 +327,8 @@ export function KeyView({ content, setup, strum: strumStyle, keyName, keyMode, l
         </figure>
       </div>
 
-      <p className={styles.keyChord} aria-live="polite">
-        {focus && keyChordText(info, focus.chord, focus.seventh, keyMode)}
-      </p>
-      <div className={styles.board}>
-        <Fretboard
-          setup={setup}
-          markers={markers}
-          frets={BOARD_FRETS}
-          leftHanded={leftHanded}
-          onSelect={tap}
-          label={`${title} scale numbered by degree${focus && focusSymbol ? `, ${focus.seventh ? focus.chord.numeral7 : focus.chord.numeral} (${prettyNote(focusSymbol)}) highlighted` : ''}`}
-        />
-      </div>
-      <p className={viewStyles.meta} role="status" aria-live="polite">
-        {heard || 'Click a note to hear it.'}
-      </p>
-      {focusSymbol && (
-        <p className={viewStyles.meta}>
-          <a href={formatRoute({ view: 'explore', mode: 'chords', subject: focusSymbol })}>Open {prettyNote(focusSymbol)} in the chord lab →</a>
-        </p>
-      )}
+
+      <JamPanel info={info} mode={keyMode} setup={setup} />
 
       {hasBarre && (
         <>
@@ -336,6 +350,6 @@ export function KeyView({ content, setup, strum: strumStyle, keyName, keyMode, l
           </ul>
         </>
       )}
-    </>
+    </ExploreLayout>
   )
 }

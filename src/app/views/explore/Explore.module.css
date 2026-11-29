@@ -1,7 +1,7 @@
 /* Explore: chord lab, keys, scales. Tokens from src/styles/tokens.css. */
 
 .page {
-  max-width: 72rem;
+  max-width: 80rem;
   margin-inline: auto;
   /* Layout below responds to this page's width in rem, so it also adapts to larger text. */
   container: explore / inline-size;
@@ -98,16 +98,13 @@
 }
 
 /* ── Rule panel ───────────────────────────────────────────────────────── */
-.rule {
-  display: grid;
-  gap: var(--space-1);
-  margin-bottom: var(--space-4);
-  padding: var(--space-4) var(--space-5);
-  border-left: 3px solid var(--color-accent-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
-  font-family: var(--font-serif);
-  font-size: var(--font-size-lg);
+/* The chord's name, formula, spelling and its one-line rule, above the board. */
+.ruleHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
 .ruleTitle {
@@ -118,8 +115,31 @@
   line-height: 1.2;
 }
 
+.ruleText {
+  flex-basis: 100%;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--font-size-lg);
+}
+
+/* What else the chord is (capo, same notes, keys, the drone), under the board. */
+.ruleNotes {
+  display: grid;
+  gap: var(--space-1);
+  margin-block: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-accent-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.ruleNotes > * {
+  margin: 0;
+}
+
 /* The chord spelled by letter: "Gm7 = G B♭ D F". */
 .spelling {
+  margin: 0;
   font-family: var(--font-sans);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.02em;
@@ -145,6 +165,49 @@
 
 .board {
   margin-bottom: var(--space-2);
+}
+
+/* ── Layout (ExploreLayout): controls, then the intro, the board and the rest ── */
+.layout {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.controls,
+.main {
+  min-width: 0;
+}
+
+/* The intro starts the column: no heading margin above it. */
+.main > :first-child {
+  margin-top: 0;
+}
+
+/* The board and its status line. Its background runs a little past the column, so a
+   selected card's outline doesn't peek out beside it when it's pinned. */
+.stage {
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  background: var(--color-surface);
+}
+
+.stage > :last-child {
+  margin-bottom: 0;
+}
+
+/* Wide: music left, controls right; both stay in view while the content under the board scrolls. */
+/* The board stays in view while the content under it scrolls, when there's room for both. */
+@container explore (width >= 48rem) {
+  @media (min-height: 720px) {
+    .stage {
+      position: sticky;
+      top: 0;
+      z-index: var(--z-sticky);
+      padding-block: var(--space-2);
+      box-shadow: 0 1px 0 var(--color-border);
+    }
+  }
 }
 
 /* ── Shape cards ──────────────────────────────────────────────────────── */
@@ -321,6 +384,22 @@
   }
 }
 
+/* With the board pinned at the top, the ring would slide under it: it scrolls with the text. */
+@container explore (width >= 48rem) {
+  @media (min-height: 720px) {
+    .keyLayout .ringFigure {
+      position: static;
+    }
+  }
+}
+
+/* Scales: Show and Harmonics side by side (they wrap when narrow). */
+.pairRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+
 /* Scales: the ring beside its caption when there is room. */
 .ringRow {
   display: flex;
@@ -417,7 +496,7 @@
 /* The focused chip's notes as steps of the key; holds its line so the board doesn't jump. */
 .keyChord {
   min-height: 1.5em;
-  margin-block: var(--space-3) var(--space-2);
+  margin-block: var(--space-2) 0;
   font-weight: var(--font-weight-semibold);
 }
 

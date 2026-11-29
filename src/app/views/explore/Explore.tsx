@@ -41,8 +41,8 @@ const SETUP_OPEN_KEY = 'banjer:explore-setup-open'
 
 function initialSetupOpen(): boolean {
   const saved = readStorage(SETUP_OPEN_KEY)
-  if (saved === 'true' || saved === 'false') return saved === 'true'
-  return typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 48rem)').matches
+  // Closed until opened: the summary row already says the whole setup, and the board starts higher.
+  return saved === 'true'
 }
 
 interface Props {

@@ -7,6 +7,7 @@ import type { SpelledNote } from '../../../theory/index.ts'
 import { ChoiceChips } from '../../../ui/controls/Chips.tsx'
 import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { Segmented } from '../../../ui/controls/Segmented.tsx'
+import { ExploreLayout } from './ExploreLayout.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
 import type { SetupDisclosure } from '../../../ui/controls/Toolbar.tsx'
 import { Fretboard, PitchRing } from '../../../ui/instrument/index.ts'
@@ -142,49 +143,86 @@ export function ScaleView({ setup, labels, leftHanded, controls, disclosure }: P
   const fifth = fifthChimes(chimes)
 
   return (
-    <>
-      <Toolbar
-        disclosure={disclosure}
-        subject={<RootPicker legend="Root" value={root} onChange={(r: SpelledNote) => set({ root: r })} />}
-        detail={
-          <>
-            <Segmented legend="Show" options={SHOW_OPTIONS} value={what} onChange={(w) => set({ what: w })} />
-            <Segmented legend="Harmonics" options={HARMONIC_OPTIONS} value={showChimes} onChange={setShowChimes} />
-            {what === 'scale' ? (
-              <ChoiceChips legend="Scale" layout="wide" groups={SCALE_CHIPS} value={scale} onChange={(v) => set({ scale: v })} />
-            ) : (
-              <ChoiceChips legend="Quality" groups={QUALITY_CHIPS} value={quality} onChange={(q) => set({ quality: q })} />
-            )}
-          </>
-        }
-        setup={
-          <>
-            {controls}
-            <fieldset className={exploreStyles.range}>
-              <legend>Frets</legend>
-              <input
-                type="number"
-                aria-label="From fret"
-                min={0}
-                max={FRET_COUNT}
-                value={lo}
-                onChange={(e) => set({ frets: [clampInt(e.target.value, 0, FRET_COUNT), hi] })}
+    <ExploreLayout
+      controls={
+        <>
+          <Toolbar
+            disclosure={disclosure}
+            subject={<RootPicker legend="Root" value={root} onChange={(r: SpelledNote) => set({ root: r })} />}
+            detail={
+              <>
+                <div className={exploreStyles.pairRow}>
+                  <Segmented legend="Show" options={SHOW_OPTIONS} value={what} onChange={(w) => set({ what: w })} />
+                  <Segmented legend="Harmonics" options={HARMONIC_OPTIONS} value={showChimes} onChange={setShowChimes} />
+                </div>
+                {what === 'scale' ? (
+                  <ChoiceChips legend="Scale" layout="wide" groups={SCALE_CHIPS} value={scale} onChange={(v) => set({ scale: v })} />
+                ) : (
+                  <ChoiceChips legend="Quality" groups={QUALITY_CHIPS} value={quality} onChange={(q) => set({ quality: q })} />
+                )}
+              </>
+            }
+            setup={
+              <>
+                {controls}
+                <fieldset className={exploreStyles.range}>
+                  <legend>Frets</legend>
+                  <input
+                    type="number"
+                    aria-label="From fret"
+                    min={0}
+                    max={FRET_COUNT}
+                    value={lo}
+                    onChange={(e) => set({ frets: [clampInt(e.target.value, 0, FRET_COUNT), hi] })}
+                  />
+                  <span aria-hidden="true">–</span>
+                  <input
+                    type="number"
+                    aria-label="To fret"
+                    min={0}
+                    max={FRET_COUNT}
+                    value={hi}
+                    onChange={(e) => set({ frets: [lo, clampInt(e.target.value, 0, FRET_COUNT)] })}
+                  />
+                </fieldset>
+              </>
+            }
+          />
+        </>
+      }
+      intro={
+        <>
+          <h2 className={styles.sectionTitle}>{subject[0]!.toUpperCase() + subject.slice(1)}</h2>
+        </>
+      }
+      board={
+        <>
+          {markers && (
+            <div className={styles.board}>
+              <Fretboard
+                setup={setup}
+                markers={markers}
+                frets={frets}
+                leftHanded={leftHanded}
+                onSelect={audition}
+                {...(chimes.length > 0
+                  ? {
+                      onSelectChime: (m: FretMarker) => {
+                        const c = byChime.get(`${m.pos.string}-${m.pos.fret}`)
+                        if (c) chime(c)
+                      },
+                    }
+                  : {})}
+                label={`${subject}, frets ${frets[0]} to ${frets[1]}; roots marked${chimes.length > 0 ? '; natural harmonics over the fret wires, between the notes as you arrow along a string' : ''}`}
               />
-              <span aria-hidden="true">–</span>
-              <input
-                type="number"
-                aria-label="To fret"
-                min={0}
-                max={FRET_COUNT}
-                value={hi}
-                onChange={(e) => set({ frets: [lo, clampInt(e.target.value, 0, FRET_COUNT)] })}
-              />
-            </fieldset>
-          </>
-        }
-      />
-
-      <h2 className={styles.sectionTitle}>{subject[0]!.toUpperCase() + subject.slice(1)}</h2>
+            </div>
+          )}
+          <p className={styles.meta} role="status" aria-live="polite">
+            {heard || (chimes.length > 0 ? 'Click a note or a chime to hear it.' : 'Click a note to hear it.')}
+          </p>
+        </>
+      }
+    >
       <figure className={exploreStyles.ringRow}>
         <PitchRing {...ring} />
         <figcaption className={styles.meta}>
@@ -194,29 +232,6 @@ export function ScaleView({ setup, labels, leftHanded, controls, disclosure }: P
             : 'Its tones joined in stacking order, so you can see the 3rds it is built from.'}
         </figcaption>
       </figure>
-      {markers && (
-        <div className={styles.board}>
-          <Fretboard
-            setup={setup}
-            markers={markers}
-            frets={frets}
-            leftHanded={leftHanded}
-            onSelect={audition}
-            {...(chimes.length > 0
-              ? {
-                  onSelectChime: (m: FretMarker) => {
-                    const c = byChime.get(`${m.pos.string}-${m.pos.fret}`)
-                    if (c) chime(c)
-                  },
-                }
-              : {})}
-            label={`${subject}, frets ${frets[0]} to ${frets[1]}; roots marked${chimes.length > 0 ? '; natural harmonics over the fret wires, between the notes as you arrow along a string' : ''}`}
-          />
-        </div>
-      )}
-      <p className={styles.meta} role="status" aria-live="polite">
-        {heard || (chimes.length > 0 ? 'Click a note or a chime to hear it.' : 'Click a note to hear it.')}
-      </p>
       {showChimes === 'on' && (
         <section className={exploreStyles.lens} aria-labelledby="chimes-title">
           <h2 id="chimes-title" className={styles.sectionTitle}>
@@ -283,7 +298,7 @@ export function ScaleView({ setup, labels, leftHanded, controls, disclosure }: P
           )}
         </section>
       )}
-    </>
+    </ExploreLayout>
   )
 }
 
