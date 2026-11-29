@@ -79,7 +79,10 @@ export interface GridClick {
   sub: number
 }
 
-/** A repeated section (A part, B part) with all its passes, or the whole tune if there are no repeats. */
+/**
+ * A repeated section (A part, B part) with all its passes, or the whole tune if there are no
+ * repeats. A pickup before the first part belongs to it.
+ */
 export interface TimelinePart {
   /** "A", "B", … in order of appearance. */
   label: string
@@ -284,6 +287,15 @@ export function buildTimeline(tab: Tab): TabTimeline {
   }
   const lastPart = parts.at(-1)
   if (lastPart) lastPart.range.end = at
+  // A pickup alone before the first part (a short first measure, then a repeat start) is the
+  // lead-in to that part, not a part of its own.
+  const lead = played[0]
+  const second = parts[1]
+  if (lead && second && lead.measure === 0 && lead.length < bar && second.range.start === lead.start + lead.length) {
+    second.range.start = 0
+    parts.shift()
+    parts.forEach((p, k) => (p.label = String.fromCharCode(65 + k)))
+  }
 
   return {
     setup: tab.setup,

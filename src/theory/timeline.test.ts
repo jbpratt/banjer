@@ -274,6 +274,16 @@ describe('timeline queries', () => {
     expect(rangeForMeasures(tl, 7, 9)).toBeNull()
   })
 
+  it('folds a pickup into the first part', () => {
+    const pickup: TabMeasure = { number: 0, length: 48, events: [{ tick: 0, duration: 48, notes: [{ string: 1, fret: 0 }] }] }
+    const t = buildTimeline({ ...SAMPLE_TAB, measures: [pickup, ...SAMPLE_TAB.measures] })
+    expect(order(t)).toEqual([0, ...SAMPLE_TAB_ORDER])
+    expect(t.parts).toEqual([
+      { label: 'A', range: { start: 0, end: 48 + 5 * BAR } },
+      { label: 'B', range: { start: 48 + 5 * BAR, end: 48 + 11 * BAR } },
+    ])
+  })
+
   it('counts in a bar before a downbeat, and up to a pickup', () => {
     expect(countInClicks(tl, 0, 1).map((c) => [c.tick, c.beat])).toEqual([
       [-192, 0],

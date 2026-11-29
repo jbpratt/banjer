@@ -153,6 +153,13 @@ describe('formWarnings', () => {
     expect(formWarnings(fixed)).toEqual([])
   })
 
+  it('letters parts after a pickup as the timeline does (A, B: the pickup is no part)', () => {
+    const pickup: TabMeasure = { number: 0, length: 48, events: [{ tick: 0, duration: 48, notes: [{ string: 1, fret: 0 }] }] }
+    const ws = formWarnings({ ...SAMPLE_TAB, measures: [pickup, ...SAMPLE_TAB.measures] })
+    expect(ws.map((w) => w.text)).toEqual(["Measure 4 is a 2nd ending and also starts a repeat, so B's second time starts at 4 and runs a bar longer."])
+    expect(ws[0]!.fix?.label).toBe('Start B at 5')
+  })
+
   it('flags Greasy Coat m. 9 (local fixture)', () => {
     const tab = greasyCoat()
     if (!tab) return
