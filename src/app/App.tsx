@@ -10,9 +10,10 @@ import { Explore } from './views/explore/Explore.tsx'
 import { Listen } from './views/listen/Listen.tsx'
 import { Metronome } from './views/Metronome.tsx'
 import { Settings } from './views/Settings.tsx'
-import { Tabs } from './views/tabs/Tabs.tsx'
 import { Tune } from './views/tune/Tune.tsx'
 
+// Tabs carries the staff, player and (lazily again) pdf.js: load it on first visit.
+const Tabs = lazy(() => import('./views/tabs/Tabs.tsx').then((m) => ({ default: m.Tabs })))
 const Gallery = lazy(() => import('../ui/instrument/Gallery.tsx').then((m) => ({ default: m.Gallery })))
 
 /**
@@ -139,7 +140,11 @@ export function App() {
         )}
         {route.view === 'tune' && <Tune route={route} settings={settings} />}
         {route.view === 'listen' && <Listen route={route} nav={navCount} />}
-        {route.view === 'tabs' && <Tabs route={route} nav={navCount} />}
+        {route.view === 'tabs' && (
+          <Suspense fallback={<p className={styles.loading}>Loading tabs…</p>}>
+            <Tabs route={route} nav={navCount} />
+          </Suspense>
+        )}
         {route.view === 'settings' && <Settings settings={settings} />}
       </main>
       {/* In the shell, not in a view, so the click keeps going across routes. */}
