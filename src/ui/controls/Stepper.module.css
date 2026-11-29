@@ -1,0 +1,82 @@
+/* Stepper: − slider + with a value and a reset (lifted from Listen). Tokens from src/styles/tokens.css. */
+
+.group {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.75rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-regular);
+  color: var(--color-ink-muted);
+}
+
+.step,
+.reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--hit-target);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  font-weight: var(--font-weight-semibold);
+}
+
+.step:disabled {
+  color: var(--color-ink-subtle);
+  border-color: var(--color-border);
+}
+
+.step:hover:not(:disabled),
+.reset:hover {
+  background: var(--color-surface-sunken);
+}
+
+.reset {
+  min-height: 1.75rem;
+  margin-inline-start: auto;
+  padding-inline: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.stepRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.step {
+  flex-shrink: 0;
+  width: var(--hit-target);
+  font-size: var(--font-size-lg);
+  line-height: var(--leading-none);
+}
+
+.slider {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--hit-target);
+  accent-color: var(--color-accent-strong);
+}
+
+.detail {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
+}

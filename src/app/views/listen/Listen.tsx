@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { DragEvent, FormEvent } from 'react'
 import type { Looper, LooperState, LoopRegion } from '../../../audio/index.ts'
+import { Stepper } from '../../../ui/controls/Stepper.tsx'
 import { getEngine } from '../../audio.ts'
 import type { Route } from '../../routes.ts'
 import { readStorage, writeStorage } from '../../storage.ts'
@@ -14,7 +15,6 @@ import {
   formatListenQuery,
   linkUpdate,
   parseLoopStore,
-  signed,
   sourceKey,
   suggestLoopName,
   urlName,
@@ -481,68 +481,5 @@ export function Listen({ route, nav }: Props) {
         <Takes key={SCRATCH_KEY} looper={null} state={null} sourceKey={SCRATCH_KEY} sourceName="Banjer" onRecording={setRecording} />
       )}
     </section>
-  )
-}
-
-interface StepperProps {
-  id: string
-  label: string
-  /** Spoken unit: "semitones". */
-  unit: string
-  /** Shown unit: "¢", or "" for a bare number. */
-  short: string
-  min: number
-  max: number
-  step: number
-  value: number
-  onChange: (v: number) => void
-}
-
-/** − slider + with the value shown and a reset, like the metronome's tempo row. */
-function Stepper({ id, label, unit, short, min, max, step, value, onChange }: StepperProps) {
-  const text = `${signed(value)}${short}`
-  const spoken = `${value} ${unit}`
-  return (
-    <div className={styles.group}>
-      <div className={styles.groupHead}>
-        <label htmlFor={id}>{label}</label> <output htmlFor={id} className={styles.value}>{text}</output>
-        {value !== 0 && (
-          <button type="button" className={styles.reset} aria-label={`Reset ${label.toLowerCase()}`} onClick={() => onChange(0)}>
-            Reset
-          </button>
-        )}
-      </div>
-      <div className={styles.stepRow}>
-        <button
-          type="button"
-          className={styles.step}
-          aria-label={`${label} down`}
-          disabled={value <= min}
-          onClick={() => onChange(value - step)}
-        >
-          −
-        </button>
-        <input
-          id={id}
-          className={styles.slider}
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          aria-valuetext={spoken}
-          onChange={(e) => onChange(Number(e.target.value))}
-        />
-        <button
-          type="button"
-          className={styles.step}
-          aria-label={`${label} up`}
-          disabled={value >= max}
-          onClick={() => onChange(value + step)}
-        >
-          +
-        </button>
-      </div>
-    </div>
   )
 }
