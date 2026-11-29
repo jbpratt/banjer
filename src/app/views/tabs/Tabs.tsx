@@ -8,7 +8,7 @@ import { Library } from './Library.tsx'
 import type { ImportItem } from './Library.tsx'
 import { Player } from './Player.tsx'
 import * as store from './tabStore.ts'
-import { checkLink, fetchProblem, isPdf, linkErrorText, linkName, makeMeta, prefsQuery, readErrorText, resolveTab, tabId } from './tabs.ts'
+import { checkLink, fetchProblem, isPdf, linkErrorText, linkName, makeMeta, readErrorText, prefsQuery, resolveTab, tabId, withPrefs } from './tabs.ts'
 import type { TabMeta, TabPrefs, TabQuery, TabRecord } from './tabTypes.ts'
 import styles from './Tabs.module.css'
 
@@ -225,32 +225,31 @@ export function Tabs({ route, nav }: Props) {
     document.title = current ? `${current.meta.title} · Tabs · Banjer` : 'Tabs · Banjer'
   }, [current?.meta.title])
 
-  // Keep the address a link to what you hear, and save prefs, quietly (no hashchange).
+  // Keep the address a link to what you hear, quietly (no hashchange): on opening (restored
+  // prefs included) and after each saved change. Player already debounces its changes.
   const routeId = route.id
   const prefs = current?.meta.prefs
-  const currentId = current?.meta.id
   useEffect(() => {
-    if (!routeId || !prefs || !currentId) return
-    const t = window.setTimeout(() => {
-      const hash = formatRoute({ view: 'tabs', id: routeId, query: prefsQuery(prefs) })
-      if (window.location.hash !== hash) window.history.replaceState(window.history.state, '', hash)
-      const meta = metasRef.current.find((m) => m.id === currentId)
-      if (meta && unsaved.has(currentId)) unsaved.set(currentId, { ...unsaved.get(currentId)!, meta })
-      else if (meta) void store.updateTab(meta)
-    }, 300)
-    return () => clearTimeout(t)
-  }, [routeId, prefs, currentId])
+    if (!routeId || !prefs) return
+    const hash = formatRoute({ view: 'tabs', id: routeId, query: prefsQuery(prefs) })
+    if (window.location.hash !== hash) window.history.replaceState(window.history.state, '', hash)
+  }, [routeId, prefs])
+  const currentId = current?.meta.id
 
   const openedRef = useRef(opened)
   openedRef.current = opened
 
+  // Saved straight away, by id: a flush as the player closes can't be lost or land on another tab.
   const onPrefs = useCallback(
-    (next: TabPrefs) => {
+    (id: string, next: TabPrefs) => {
+      const { metas: list, meta } = withPrefs(metasRef.current, id, next)
+      if (!meta) return
+      putMetas(list)
+      const mem = unsaved.get(id)
+      if (mem) unsaved.set(id, { ...mem, meta })
+      else void store.updateTab(meta)
       const o = openedRef.current
-      if (!o) return
-      const meta = { ...o.meta, prefs: next }
-      putMetas(metasRef.current.map((m) => (m.id === meta.id ? meta : m)))
-      setOpened({ ...o, meta })
+      if (o && o.meta.id === id) setOpened({ ...o, meta })
     },
     [putMetas],
   )

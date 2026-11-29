@@ -21,6 +21,7 @@ import {
   slugify,
   sortMetas,
   tabId,
+  withPrefs,
   withQuery,
 } from './tabs.ts'
 import { DEFAULT_TAB_PREFS } from './tabTypes.ts'
@@ -109,6 +110,17 @@ describe('prefs', () => {
     expect(p).toMatchObject({ speed: 0.6, loop: { from: 9, to: 18 }, loopOn: true })
     expect(prefsQuery(p)).toEqual({ speed: 0.6, loop: '9-18' })
     expect(withQuery(DEFAULT_TAB_PREFS, { loop: 'B' }).loop).toEqual({ part: 'B' })
+  })
+
+  it('saves prefs to the tab they belong to, not whichever is open', () => {
+    const row = (id: string): TabMeta => ({ id, slug: id, title: id, fileName: '', size: 0, setupLine: '', openWarnings: 0, prefs: DEFAULT_TAB_PREFS })
+    const list = [row('a'), row('b')]
+    const next = { ...DEFAULT_TAB_PREFS, speed: 0.6 }
+    const out = withPrefs(list, 'a', next)
+    expect(out.meta).toEqual({ ...row('a'), prefs: next })
+    expect(out.metas.map((m) => m.prefs.speed)).toEqual([0.6, 1])
+    expect(list[0]!.prefs.speed).toBe(1)
+    expect(withPrefs(list, 'gone', next).meta).toBeNull()
   })
 
   it('reads remembered settings as a row line', () => {

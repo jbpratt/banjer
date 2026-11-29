@@ -84,6 +84,14 @@ export function prefsQuery(p: TabPrefs): TabQuery {
   return q
 }
 
+/** The library with one tab's prefs replaced, by id (not whichever tab is open now), and that row; null if it's gone. */
+export function withPrefs(metas: readonly TabMeta[], id: string, prefs: TabPrefs): { metas: TabMeta[]; meta: TabMeta | null } {
+  const old = metas.find((m) => m.id === id)
+  if (!old) return { metas: [...metas], meta: null }
+  const meta = { ...old, prefs }
+  return { metas: metas.map((m) => (m.id === id ? meta : m)), meta }
+}
+
 /** Prefs with a link's settings applied (speed, semi, loop; `at` is the cursor, not a pref). */
 export function withQuery(p: TabPrefs, q: TabQuery): TabPrefs {
   return {

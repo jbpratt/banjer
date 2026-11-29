@@ -133,26 +133,28 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
   const pendingSave = useRef<TabPrefs | null>(null)
   const onPrefsRef = useRef(onPrefs)
   onPrefsRef.current = onPrefs
+  const metaId = useRef(meta.id)
+  metaId.current = meta.id
 
   const save = useCallback((next: TabPrefs) => {
     pendingSave.current = next
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
       pendingSave.current = null
-      onPrefsRef.current(next)
+      onPrefsRef.current(metaId.current, next)
     }, SAVE_MS)
   }, [])
   // Flush on leaving, so the last change isn't lost.
   useEffect(
     () => () => {
       window.clearTimeout(saveTimer.current)
-      if (pendingSave.current) onPrefsRef.current(pendingSave.current)
+      if (pendingSave.current) onPrefsRef.current(metaId.current, pendingSave.current)
     },
     [],
   )
-  // Arriving by a link with a query: save what it set.
+  // Arriving by a link with a query: save what it set, at once, so the address keeps it.
   useEffect(() => {
-    if (query) save(applyQuery(meta.prefs, query))
+    if (query) onPrefsRef.current(metaId.current, applyQuery(meta.prefs, query))
     // Once, on arrival; later queries are handled below.
   }, [])
   // A new link to this same tab while it's open.
