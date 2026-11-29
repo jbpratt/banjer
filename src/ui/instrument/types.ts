@@ -1,4 +1,4 @@
-import type { ChordShape, Finger, Position, Setup, StringNum } from '../../domain/types.ts'
+import type { ChordShape, Finger, ModeId, NoteName, Position, Setup, StringNum, TabMeasure } from '../../domain/types.ts'
 
 /**
  * What a marker on the fretboard means.
@@ -136,4 +136,39 @@ export interface PitchRingProps {
   subtitle?: string
   /** One-sentence summary for screen readers: "G major: G A B C D E F♯; D7 highlighted: D F♯ A C". */
   label: string
+}
+
+// ── Tab staff ────────────────────────────────────────────────────────────────
+
+/** An event in the printed measures: index into `measures`, then into its `events`. */
+export interface TabCursor { measure: number; event: number }
+
+export interface TabStaffProps {
+  /** Printed order. Index is identity; `number` is what's shown. */
+  measures: readonly TabMeasure[]
+  /** For spoken names and degrees in the cursor's announcement. */
+  setup: Setup
+  tonality?: { tonic: NoteName; mode: ModeId }
+  labels?: 'degree' | 'note'
+  /** Section letters at section starts (from tabParts). */
+  parts?: readonly { start: number; label: string }[]
+  /** Where play starts (stopped) or what is sounding (playing). */
+  cursor: TabCursor | null
+  playing: boolean
+  /**
+   * Heard position, polled per animation frame while playing (like Waveform's `position`):
+   * the printed measure index and the tick within it.
+   */
+  position?: () => { measure: number; tick: number } | null
+  /** Looped measures, inclusive indices. */
+  loop?: { from: number; to: number } | null
+  /** A pending selection (dragging / Shift+arrows). */
+  selection?: { from: number; to: number } | null
+  /** Measures to flag, index → short reason ("couldn't read the rhythm"). */
+  flags?: ReadonlyMap<number, string>
+  onSeek?: (at: TabCursor) => void
+  onSelect?: (range: { from: number; to: number }) => void
+  /** Accessible name: "Greasy Coat, 18 measures". */
+  label: string
+  className?: string
 }

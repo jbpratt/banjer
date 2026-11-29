@@ -357,6 +357,9 @@ export function createAudioEngine(opts: EngineOptions = {}): AudioEngine {
     metronome,
     drone,
     createLooper: () => createLooper(mixGraph, { renderer: loops() }),
+    createTabPlayer: () => {
+      throw new Error('not implemented yet (tabs: audio lane)')
+    },
     mic: createMic(() => ensureGraph().ctx, metronome),
 
     timing() {

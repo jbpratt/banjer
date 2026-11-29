@@ -1,4 +1,5 @@
 import type { Midi } from '../domain/types.ts'
+import type { TabTimeline, TickRange } from '../theory/timeline.ts'
 import type { LatencyEstimate } from './listen/latency.ts'
 import type { OnsetOptions } from './listen/onset.ts'
 import type { CaughtChord, ChordCatchOptions, PitchReading, PitchTrackOptions } from './listen/tracker.ts'
@@ -50,6 +51,11 @@ export interface AudioEngine {
    * dispose() when done with it.
    */
   createLooper(): Looper
+  /**
+   * A new tab player. Shares this engine's context, volume, pluck cache and metronome;
+   * stop() doesn't silence it. Call dispose() when done with it.
+   */
+  createTabPlayer(): TabPlayer
   /** Mic input on this engine's context, so mic times and click times share one clock. */
   readonly mic: Mic
   /**
@@ -355,3 +361,120 @@ export interface Mic {
    */
   measureLatency(opts?: MeasureLatencyOptions): Promise<LatencyEstimate | null>
 }
+
+// ── Tab playback ─────────────────────────────────────────────────────────────
+
+
+/** Tab playback limits. Wider than the metronome's: slowing a tune right down is the point. */
+export const TAB_LIMITS = {
+  /** Quarter-note bpm. */
+  bpm: { min: 20, max: 300 },
+  semitones: { min: -12, max: 12 },
+  countIn: { min: 0, max: 4 },
+} as const
+
+/** The click with a tab, on the tab's own beat grid (pickups, crooked bars and 6/8 included). */
+export interface TabClick {
+  /** Click along with the tab. The count-in clicks either way. Default false. */
+  on: boolean
+  /** 1: beats. 2: off-beats too (the "&" in x/4; all three eighths of a 6/8 beat). */
+  subdivision: 1 | 2
+  /** Louder, higher click on each bar's first beat. */
+  accent: boolean
+}
+
+export interface TabPlayerState {
+  /** 'empty' until load(). */
+  status: 'empty' | 'ready'
+  /**
+   * 'waiting': play() was called and the first notes are still rendering; sound starts, in
+   * time, when they land. Then 'count-in', then 'playing'. Back to 'stopped' on stop(), or
+   * once the last bar has been heard when there's no loop (its notes ring out). Changes land
+   * within one scheduler wake (~25 ms) of being heard; anything per-frame reads position().
+   */
+  phase: 'stopped' | 'waiting' | 'count-in' | 'playing'
+  /** Quarter-note bpm, clamped to TAB_LIMITS.bpm. */
+  tempo: number
+  /** Semitones added to every pitch (in effect a capo move), clamped to TAB_LIMITS.semitones. */
+  transpose: number
+  loop: TickRange | null
+  click: TabClick
+  /** Count-in bars before a play() from stopped. */
+  countIn: number
+}
+
+/** Where playback is, as heard. */
+export interface TabPlayhead {
+  /** Play-order tick (TabTimeline), output latency allowed for. Holds at the start tick during the count-in. */
+  tick: number
+  /** Count-in beats still to sound (4, 3, 2, 1); 0 once the tab itself sounds. */
+  countIn: number
+}
+
+/**
+ * Plays a TabTimeline on the engine's plucks. A lookahead scheduler books notes and clicks on
+ * the AudioContext clock up to ~150 ms ahead; tempo, transpose, loop and click changes apply
+ * from the end of what is already booked, so they're heard within that and never move a
+ * booked note. Damping is per string: a new attack on a string releases the note before it
+ * on that string; everything else rings out. It has its own bus into the mix, so
+ * engine.stop() doesn't silence it (it's the tune, like the looper). dispose() when done.
+ */
+export interface TabPlayer {
+  /**
+   * Use this timeline. Stops playback, clears the loop, adopts `timeline.tempo`; transpose,
+   * click and count-in are kept. Prewarms the tab's pitches at the current transpose (soon)
+   * and ±1, ±2 semitones (background), in the variants its techniques use.
+   */
+  load(timeline: TabTimeline): void
+  /**
+   * Play from `fromTick`: default the loop's start, else 0; clamped into the loop when one is
+   * set. From stopped it counts in first (setCountIn). While playing it seeks: a short fade,
+   * then on from `fromTick` without a count-in. Waits (phase 'waiting') for the pitches of
+   * the first two bars if they aren't rendered, rather than start ragged. Call from a gesture.
+   */
+  play(fromTick?: number): void
+  /** Fade out everything booked or ringing over TONE.mix.stopFadeMs, and give back the click. */
+  stop(): void
+  /**
+   * Quarter-note bpm, live. Applies at the booking frontier (≤ LOOKAHEAD ahead): booked notes
+   * keep their times, later ones follow the new tempo from there. No drift: every time is
+   * computed from a segment anchor, never accumulated note to note.
+   */
+  setTempo(bpm: number): void
+  /**
+   * Semitones, live. Booked notes keep their pitch; ringing strings are damped where the
+   * change lands, so the old key (the drone especially) doesn't hang on. New pitches are
+   * requested at once; until one lands, the nearest rendered pitch plays at the right rate.
+   * Never stalls, never renders on the main thread.
+   */
+  setTranspose(semitones: number): void
+  /**
+   * Loop [start, end) in play-order ticks (rangeForMeasures, a part's range), or null; at
+   * least one beat. The wrap is booked on the audio clock: loop.end's time is loop.start's
+   * time, exactly. If the playhead is inside the new range it carries on; otherwise it jumps
+   * to range.start at the next bar line.
+   */
+  setLoop(range: TickRange | null): void
+  /** Count-in bars for play() from stopped, clamped to TAB_LIMITS.countIn. Default 1. */
+  setCountIn(bars: number): void
+  /**
+   * The click on the tab's beat grid. While it's on (or counting in) the tab holds the
+   * engine's metronome: its free pulse stops, isRunning() is true, onTick/onSchedule report
+   * these clicks, and metronome.start() or stop() takes it back (turning `on` off here).
+   */
+  setClick(click: TabClick): void
+  /**
+   * As heard (output latency allowed for, as in Looper.position); null when stopped or
+   * waiting. Cheap: call it every animation frame.
+   */
+  position(): TabPlayhead | null
+  /** The current state. The same object until something changes (useSyncExternalStore-safe). */
+  state(): TabPlayerState
+  /** Called after every state change, never per note. Returns an unsubscriber. */
+  subscribe(fn: () => void): () => void
+  /** Tab level under the master volume, 0–1. Default 1. */
+  setLevel(level: number): void
+  /** Stop, disconnect, and drop the timeline. Unusable afterwards. */
+  dispose(): void
+}
+

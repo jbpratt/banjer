@@ -1,5 +1,5 @@
 export type * from './types.ts'
-export { METRONOME_BPM } from './types.ts'
+export { METRONOME_BPM, TAB_LIMITS } from './types.ts'
 export { createAudioEngine } from './engine.ts'
 export { EAR_LIMITS } from './ear/process.ts'
 export { peaks, type Peaks } from './ear/peaks.ts'
