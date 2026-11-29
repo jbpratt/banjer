@@ -44,17 +44,48 @@ class WorkerUnavailable extends Error {}
 
 let nextId = 1
 
-function readInWorker(data: ArrayBuffer, opts: TabReadOptions): Promise<Tab> {
+/** How long a read may take in the worker before it's given up. Greasy Coat takes well under a second. */
+export const READ_TIMEOUT_MS = 30_000
+
+/** The message when a read is given up: plain words for the import row. */
+export const TIMEOUT_TEXT = 'It took too long (over 30 seconds), so Banjer stopped. The file may be very large or unusual.'
+
+/** The worker's side, as readInWorker uses it (a real Worker in the browser; a fake in tests). */
+export interface ReaderWorker {
+  postMessage(message: unknown, transfer: Transferable[]): void
+  addEventListener(type: 'message', fn: (e: MessageEvent<unknown>) => void): void
+  addEventListener(type: 'error', fn: (e: Event) => void): void
+  terminate(): void
+}
+
+const makeReaderWorker = (): ReaderWorker => new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' })
+
+/**
+ * Read in a module worker. Rejects with WorkerUnavailable if it can't start, or with a
+ * TabReadError ('failed') after `timeoutMs`; the worker is terminated either way.
+ */
+export function readInWorker(
+  data: ArrayBuffer,
+  opts: TabReadOptions,
+  { timeoutMs = READ_TIMEOUT_MS, makeWorker = makeReaderWorker }: { timeoutMs?: number; makeWorker?: () => ReaderWorker } = {},
+): Promise<Tab> {
   return new Promise<Tab>((resolve, reject) => {
-    let worker: Worker
+    let worker: ReaderWorker
     try {
-      worker = new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' })
+      worker = makeWorker()
     } catch {
       reject(new WorkerUnavailable())
       return
     }
     const id = nextId++
-    const done = () => worker.terminate()
+    const timer = setTimeout(() => {
+      done()
+      reject(new TabReadError('failed', TIMEOUT_TEXT))
+    }, timeoutMs)
+    const done = () => {
+      clearTimeout(timer)
+      worker.terminate()
+    }
     worker.addEventListener('message', (e: MessageEvent<unknown>) => {
       const msg = e.data as ReadResult | null
       if (!msg || msg.kind !== READ_RESULT || msg.id !== id) return // pdf.js's own chatter

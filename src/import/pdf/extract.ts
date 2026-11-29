@@ -239,7 +239,14 @@ function paintModes(OPS: Record<string, number>): Map<number, PaintMode> {
 /** Read every page's primitives. Rejects with pdf.js's own errors (see read.ts for mapping). */
 export async function extractPdf(pdfjs: PdfJsModule, data: Uint8Array): Promise<PdfDoc> {
   const task = pdfjs.getDocument({ data, verbosity: 0, useSystemFonts: false, disableFontFace: true, fontExtraProperties: true, stopAtErrors: false })
-  const doc = await task.promise
+  let doc: Awaited<typeof task.promise>
+  try {
+    doc = await task.promise
+  } catch (e) {
+    // A damaged or encrypted file: free the loading task (and its worker) before passing it on.
+    await task.destroy().catch(() => {})
+    throw e
+  }
   try {
     const OPS = pdfjs.OPS as unknown as Record<string, number>
     const op = (name: string) => OPS[name] ?? -1
