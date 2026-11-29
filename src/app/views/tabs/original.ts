@@ -9,8 +9,12 @@ export interface Crop {
   height: number
 }
 
-/** Room above the staff for volta brackets and H/P letters, and below it for stems. */
-export const PAD = { top: 30, bottom: 26, side: 8 } as const
+/**
+ * Room around the staff band: above it for H/P letters (`marks`), more on a line with a volta
+ * bracket (`top`), below it for stems. Only as much as those need, so the page header and the
+ * line above don't bleed into the strip.
+ */
+export const PAD = { top: 30, marks: 10, bottom: 26, side: 8 } as const
 
 /**
  * The printed line (page and staff) holding measure `index`, with the printed-order indexes of
@@ -26,15 +30,17 @@ export function lineOf(measures: readonly TabMeasure[], index: number): { page: 
   return { page: src.page, staff: src.staff, indexes }
 }
 
-/** The union of a line's measure boxes, padded, inside the page. */
+/** The union of a line's measure boxes, padded (volta room only where there's an ending), inside the page. */
 export function lineCrop(line: readonly TabMeasure[], page: { width: number; height: number }): Crop {
   let x0 = Infinity
   let y0 = Infinity
   let x1 = -Infinity
   let y1 = -Infinity
+  let volta = false
   for (const m of line) {
     const s = m.source
     if (!s) continue
+    if (m.endings?.length) volta = true
     x0 = Math.min(x0, s.x)
     y0 = Math.min(y0, s.y)
     x1 = Math.max(x1, s.x + s.width)
@@ -42,6 +48,6 @@ export function lineCrop(line: readonly TabMeasure[], page: { width: number; hei
   }
   if (!Number.isFinite(x0)) return { x: 0, y: 0, width: page.width, height: page.height }
   const x = Math.max(0, x0 - PAD.side)
-  const y = Math.max(0, y0 - PAD.top)
+  const y = Math.max(0, y0 - (volta ? PAD.top : PAD.marks))
   return { x, y, width: Math.min(page.width, x1 + PAD.side) - x, height: Math.min(page.height, y1 + PAD.bottom) - y }
 }
