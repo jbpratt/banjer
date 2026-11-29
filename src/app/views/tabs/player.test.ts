@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_TAB, SAMPLE_TAB_ORDER } from '../../../theory/sampleTab.ts'
-import { formWarnings } from '../../../theory/index.ts'
+import { buildTimeline, formWarnings } from '../../../theory/index.ts'
 import type { PlayedMeasure, TabTimeline, TimelineEvent } from '../../../theory/index.ts'
 import {
   applyQuery,
@@ -18,6 +18,7 @@ import {
   exploreHref,
   loopLabel,
   loopMeasures,
+  loopRange,
   loopWords,
   openWarnings,
   parseLoop,
@@ -142,6 +143,18 @@ describe('play order', () => {
     expect(loopLabel(null)).toBe('Whole tune')
     expect(loopWords(tl, SAMPLE_TAB.measures, { part: 'B' })).toBe('B part, measures 4 to 7')
     expect(loopWords(tl, SAMPLE_TAB.measures, { from: 2, to: 3 })).toBe('measures 2 to 3')
+  })
+
+  it('plays every measure loop that is in the tune, and none that isn’t', () => {
+    const real = buildTimeline(SAMPLE_TAB)
+    expect(loopRange(real, { from: 3, to: 4 })).toEqual({ start: 2 * 192, end: 6 * 192 })
+    expect(loopRange(real, { from: 6, to: 7 })).toEqual({ start: 7 * 192, end: 11 * 192 })
+    expect(loopRange(real, { from: 1, to: 7 })).toEqual(real.range)
+    expect(loopRange(real, { part: 'B' })).toEqual(partRange(real, 'B'))
+    expect(loopRange(real, { part: 'Z' })).toEqual(real.range)
+    expect(loopRange(real, null)).toEqual(real.range)
+    // Not in the tune: the view turns looping off.
+    expect(loopRange(real, { from: 8, to: 12 })).toBeNull()
   })
 })
 

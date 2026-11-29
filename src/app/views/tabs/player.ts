@@ -2,7 +2,7 @@
 // the position readout, and the fretboard's markers. No React, no audio.
 import type { ModeId, Setup, StringNum, Tab, TabMeasure, TabWarning } from '../../../domain/types.ts'
 import { TAB_LIMITS } from '../../../audio/index.ts'
-import { MODES, TUNINGS, degreeLabel, formMarks, formWarnings, neckFret, openMidi, pitchClass, prettyNote, soundingMidi, spellInKey } from '../../../theory/index.ts'
+import { MODES, TUNINGS, degreeLabel, formMarks, formWarnings, neckFret, openMidi, pitchClass, prettyNote, rangeForMeasures, soundingMidi, spellInKey } from '../../../theory/index.ts'
 import type { FormMarks, FormWarning, SpelledNote, TabEdits, TabTimeline, TickRange } from '../../../theory/index.ts'
 import type { BrushHighlight, FretMarker, TabCursor } from '../../../ui/instrument/types.ts'
 import { formatRoute } from '../../routes.ts'
@@ -157,6 +157,17 @@ export function loopMeasures(tl: TabTimeline, range: TickRange | null): { from: 
 export function partRange(tl: TabTimeline, part: string): TickRange | null {
   if (part === 'all') return tl.range
   return tl.parts.find((p) => p.label.toUpperCase() === part.toUpperCase())?.range ?? null
+}
+
+/**
+ * The play-order range a loop pref plays: a part (an unknown letter: the whole tune), or
+ * printed measures through rangeForMeasures. Null when the measures can't be looped (they
+ * aren't in the tune): the view must then turn looping off, never show a loop that isn't playing.
+ */
+export function loopRange(tl: TabTimeline, loop: TabPrefs['loop']): TickRange | null {
+  const l = loop ?? { part: 'all' }
+  if ('part' in l) return partRange(tl, l.part) ?? tl.range
+  return rangeForMeasures(tl, l.from, l.to)
 }
 
 /** "B part", "Whole tune", "m. 9–12". */

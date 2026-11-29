@@ -265,6 +265,15 @@ describe('timeline queries', () => {
     expect(rangeForMeasures(tl, 3, 1)).toBeNull()
   })
 
+  it('loops measures that are never a straight run in play order', () => {
+    // Play order 1 2 3 1 2 4 5 6 4 5 7.
+    expect(rangeForMeasures(tl, 3, 4)).toEqual({ start: 2 * BAR, end: 6 * BAR }) // 3, 1, 2, 4
+    expect(rangeForMeasures(tl, 6, 7)).toEqual({ start: 7 * BAR, end: 11 * BAR }) // 6, 4, 5, 7
+    expect(rangeForMeasures(tl, 1, 7)).toEqual({ start: 0, end: 11 * BAR }) // every bar: the whole tune
+    expect(rangeForMeasures(tl, 2, 7)).toEqual({ start: BAR, end: 11 * BAR })
+    expect(rangeForMeasures(tl, 7, 9)).toBeNull()
+  })
+
   it('counts in a bar before a downbeat, and up to a pickup', () => {
     expect(countInClicks(tl, 0, 1).map((c) => [c.tick, c.beat])).toEqual([
       [-192, 0],

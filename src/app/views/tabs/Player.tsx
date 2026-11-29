@@ -8,7 +8,6 @@ import {
   inferKey,
   locate,
   playOrderText,
-  rangeForMeasures,
   simplifyNote,
   soundingMidi,
   soundingAt,
@@ -38,7 +37,8 @@ import {
   loopWords,
   measureIndex,
   openWarnings,
-  partRange,
+  loopLabel,
+  loopRange as resolveLoop,
   playedOfTick,
   positionText,
   positionWords,
@@ -204,13 +204,7 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     return from === null || to === null ? null : { from, to }
   }, [prefs.loop, tab.measures])
 
-  const loopRange = useMemo((): TickRange | null => {
-    if (!tl || !prefs.loopOn) return null
-    const l = prefs.loop ?? { part: 'all' }
-    if ('part' in l) return partRange(tl, l.part) ?? tl.range
-    // rangeForMeasures takes printed measure numbers, which is what the pref holds.
-    return loopIdx ? rangeForMeasures(tl, l.from, l.to) : null
-  }, [tl, prefs.loopOn, prefs.loop, loopIdx])
+  const loopRange = useMemo((): TickRange | null => (tl && prefs.loopOn ? resolveLoop(tl, prefs.loop) : null), [tl, prefs.loopOn, prefs.loop])
 
   const staffLoop = prefs.loopOn ? (loopIdx ?? (tl ? loopMeasures(tl, loopRange ?? tl.range) : null)) : null
 
@@ -276,6 +270,12 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
   useEffect(() => {
     if (st?.phase === 'count-in') say('Count-in')
   }, [st?.phase])
+  // A loop that doesn’t resolve (a link to measures this tab lacks) never shows as on.
+  useEffect(() => {
+    if (!tl || !prefs.loopOn || loopRange) return
+    updatePrefs({ loopOn: false })
+    say(`Can’t loop ${loopLabel(prefs.loop)}: those measures aren’t in this tab. Loop off`)
+  }, [tl, prefs.loopOn, prefs.loop, loopRange, updatePrefs])
 
   // Keep the screen on while a tab plays.
   useEffect(() => {
