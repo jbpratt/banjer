@@ -58,7 +58,8 @@ quality. Claude extends it as the learner's theory grows.
 ## Architecture principles
 
 - **Stack:** React + TypeScript + Vite, CSS Modules + CSS custom-property tokens,
-  Vitest. No other runtime dependency without asking.
+  Vitest. pdf.js (`pdfjs-dist`, loaded lazily) reads tab PDFs. No other runtime dependency
+  without asking.
 - **Layers** (imports point downward only):
 
   | Layer | Path | Rule |
@@ -66,6 +67,7 @@ quality. Claude extends it as the learner's theory grows.
   | Domain | `src/domain` | Types only. The contract everyone builds against. |
   | Theory | `src/theory` | Pure music logic. Fully unit-tested. |
   | Audio | `src/audio` | Web Audio banjo synth, metronome, drone, looper (`ear/`) and mic analysis (`listen/`). No React. |
+  | Import | `src/import` | Reads tab PDFs into a `Tab`: pdf.js glyphs and paths → pure recognizer. No React. |
   | Instrument views | `src/ui/instrument` | Fretboard, chord diagram. Props in, no global state. |
   | App | `src/app` | Shell, Explore, Listen and Tune views, settings, the shared mic (`mic.ts`). |
   | Content | `content/` | The chord-shape library. Authored by Claude. |
@@ -86,12 +88,22 @@ quality. Claude extends it as the learner's theory grows.
 - **Hand-rolled DSP.** Pitch, onsets, time-stretch and resampling are pure, Node-tested code in
   `src/audio`. No GPL/LGPL audio libraries and no ML runtime.
 
+## Tabs (added 2026-11-28 by request)
+
+- **Read tabs, don't host them.** The learner imports tab PDFs they have; Banjer reads them
+  into a playable tab (`src/import`), stored only in this browser. No built-in tune library.
+- **Say what was guessed.** The reader reports what it couldn't read or inferred (an unprinted
+  time signature, a doubtful rhythm) in plain words, and the original page is one click away.
+- **Per-tab settings, no history.** Speed, transpose and loop are remembered per tab; no dates,
+  play counts or progress.
+- **Other people's tabs stay out of the repo.** Real PDFs used for testing live in the
+  gitignored `fixtures/local/`; committed tests use original sample tabs.
+
 ## Non-goals for v1
 
 - Grading, scores, or timing history from the mic
 - Lessons, practice queues, or progress tracking (removed 2026-11-21 by request)
 - Accounts, sync, or any backend
-- Playback of tunes or tab (removed 2026-11-21 by request)
 - Standard notation
 - Three-finger / bluegrass content (the model supports it; the content doesn't)
 - In-app Claude chat (the schema is ready for it)

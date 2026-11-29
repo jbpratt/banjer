@@ -3,14 +3,14 @@
  * with its diatonic chords numbered against the major scale (so G mixolydian's F chord is
  * ♭VII, not VII), and the scale steps that differ from major: the one-fret edits.
  */
-import type { ScaleId } from '../domain/types.ts'
+import type { ModeId, ScaleId } from '../domain/types.ts'
 import { CHORD_QUALITIES } from './chords.ts'
 import { pcOf, pitchClass, prettyNote, spellDegree } from './pitch.ts'
 import type { SpelledNote } from './pitch.ts'
 import { SCALES, scaleNotes, scalePitchClasses } from './scales.ts'
 import type { DiatonicChord, KeyInfo } from './voicings.ts'
 
-export type ModeId = 'major' | 'mixolydian' | 'dorian' | 'aeolian'
+export type { ModeId }
 
 export interface ModeDef {
   id: ModeId

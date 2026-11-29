@@ -3,3 +3,6 @@ dist
 *.tsbuildinfo
 .vite
 .DS_Store
+
+# Real tabs used as local-only test fixtures (other people's arrangements: never commit)
+fixtures/local/
