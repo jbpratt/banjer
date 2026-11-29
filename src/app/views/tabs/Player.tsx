@@ -29,6 +29,7 @@ import {
   brushOf,
   checkWarning,
   clampSpeed,
+  cursorAfterStop,
   cursorAt,
   editForms,
   exploreHref,
@@ -206,6 +207,9 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
 
   const loopRange = useMemo((): TickRange | null => (tl && prefs.loopOn ? resolveLoop(tl, prefs.loop) : null), [tl, prefs.loopOn, prefs.loop])
 
+  const loopRangeRef = useRef(loopRange)
+  loopRangeRef.current = loopRange
+
   const staffLoop = prefs.loopOn ? (loopIdx ?? (tl ? loopMeasures(tl, loopRange ?? tl.range) : null)) : null
 
   // Load first, then everything load resets (tempo, loop). Effects run in this order.
@@ -258,15 +262,16 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     if (playing === wasPlaying.current) return
     wasPlaying.current = playing
     if (playing || !tl) return
-    // Stopped (by hand or at the end): the cursor stays where it was heard.
+    // Stopped by hand: the cursor stays where it was heard. At the end: back to the top.
     const at = nowRef.current
-    if (at) {
-      setCursor(cursorAt(tl, at.played, at.event))
-      say(`Stopped at ${positionWords(tl, at.played)}`)
-    }
+    const ended = !!player?.state().ended
+    const next = cursorAfterStop(tl, at, ended, loopRangeRef.current)
+    if (next) setCursor(next)
+    if (ended) say('End of tune')
+    else if (at) say(`Stopped at ${positionWords(tl, at.played)}`)
     setNow(null)
     setCountIn(0)
-  }, [playing, tl])
+  }, [playing, tl, player])
   useEffect(() => {
     if (st?.phase === 'count-in') say('Count-in')
   }, [st?.phase])

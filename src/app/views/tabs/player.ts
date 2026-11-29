@@ -122,6 +122,23 @@ export function cursorAt(tl: TabTimeline, played: number, event: number | null):
 }
 
 /**
+ * Where the cursor rests once playback stops. Stopped by hand: where it was heard. Reached the
+ * end: back to the loop's start (or the top), so Play plays the tune again, not its last note.
+ */
+export function cursorAfterStop(
+  tl: TabTimeline,
+  at: { played: number; event: number | null } | null,
+  ended: boolean,
+  loop: TickRange | null,
+): TabCursor | null {
+  if (ended) {
+    const i = playedOfTick(tl, loop?.start ?? 0)
+    return i === null ? { measure: 0, event: 0 } : cursorAt(tl, i, null)
+  }
+  return at ? cursorAt(tl, at.played, at.event) : null
+}
+
+/**
  * The play-order tick to start from for a printed cursor. A measure plays more than once in a
  * repeat: take the occurrence in the current pass (same pass as `current`), else the first one
  * inside the loop, else the first.

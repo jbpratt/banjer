@@ -14,6 +14,7 @@ import {
   fifthWithCapo,
   brushOf,
   clampSpeed,
+  cursorAfterStop,
   cursorAt,
   exploreHref,
   loopLabel,
@@ -123,6 +124,14 @@ describe('play order', () => {
     const p = tl.played[3]!
     expect(cursorAt(tl, 3, p.firstEvent + 2)).toEqual({ measure: 0, event: 2 })
     expect(cursorAt(tl, 3, null)).toEqual({ measure: 0, event: 0 })
+  })
+
+  it('rests the cursor where it was heard after a stop, and back at the top after the end', () => {
+    const at = { played: 10, event: tl.played[10]!.firstEvent }
+    expect(cursorAfterStop(tl, at, false, null)).toEqual({ measure: 6, event: 0 })
+    expect(cursorAfterStop(tl, null, false, null)).toBeNull()
+    expect(cursorAfterStop(tl, at, true, null)).toEqual({ measure: 0, event: 0 })
+    expect(cursorAfterStop(tl, at, true, partRange(tl, 'B'))).toEqual({ measure: 4, event: 0 })
   })
 
   it('seeks to the occurrence in the current pass, else the first in the loop', () => {
