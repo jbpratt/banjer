@@ -121,6 +121,14 @@
   }
 }
 
+/* Five nav items don't fit beside the brand on a phone. It goes where Explore goes, and
+   Explore stays first. */
+@media (max-width: 25em) {
+  .brand {
+    display: none;
+  }
+}
+
 @media (forced-colors: active) {
   .navLink[aria-current='page'] {
     outline: 2px solid Highlight;

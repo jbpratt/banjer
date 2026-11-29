@@ -73,5 +73,7 @@ export interface OriginalProps {
   pages?: Tab['pages']
   /** Printed-order index of the measure to show (its line) and outline. */
   current: number | null
+  /** Printed-order indexes of the looped measures (inclusive), shaded in the strip. */
+  loop?: { start: number; end: number } | null
   onSeekMeasure?: (index: number) => void
 }

@@ -10,6 +10,7 @@ import { Explore } from './views/explore/Explore.tsx'
 import { Listen } from './views/listen/Listen.tsx'
 import { Metronome } from './views/Metronome.tsx'
 import { Settings } from './views/Settings.tsx'
+import { Tabs } from './views/tabs/Tabs.tsx'
 import { Tune } from './views/tune/Tune.tsx'
 
 const Gallery = lazy(() => import('../ui/instrument/Gallery.tsx').then((m) => ({ default: m.Gallery })))
@@ -43,10 +44,11 @@ function useRoute(): [Route, number] {
   return [useMemo(() => parseRoute(hash), [hash]), n]
 }
 
-const NAV: { view: 'explore' | 'tune' | 'listen' | 'settings'; label: string }[] = [
+const NAV: { view: 'explore' | 'tune' | 'listen' | 'tabs' | 'settings'; label: string }[] = [
   { view: 'explore', label: 'Explore' },
   { view: 'tune', label: 'Tune' },
   { view: 'listen', label: 'Listen' },
+  { view: 'tabs', label: 'Tabs' },
   { view: 'settings', label: 'Settings' },
 ]
 
@@ -80,7 +82,7 @@ export function App() {
   useEffect(() => {
     getEngine().setVolume(settings.volume)
   }, [settings.volume])
-  // Explore titles itself per chord or key; the other views are fixed.
+  // Explore and Tabs title themselves (per chord or key, per tab); the other views are fixed.
   useEffect(() => {
     if (route.view === 'settings') document.title = 'Settings · Banjer'
     else if (route.view === 'listen') document.title = 'Listen · Banjer'
@@ -137,6 +139,7 @@ export function App() {
         )}
         {route.view === 'tune' && <Tune route={route} settings={settings} />}
         {route.view === 'listen' && <Listen route={route} nav={navCount} />}
+        {route.view === 'tabs' && <Tabs route={route} nav={navCount} />}
         {route.view === 'settings' && <Settings settings={settings} />}
       </main>
       {/* In the shell, not in a view, so the click keeps going across routes. */}
