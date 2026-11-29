@@ -1,7 +1,5 @@
 /* Tab staff (design.md §7, ux.md §4): ink on the sunken strip, no new tokens. Accent means
-   "now"; a loop is a band plus brackets; a selection is a dashed outline plus a label.
-   --color-loop-soft is specified in design.md §1.1 but missing from tokens.css; the fallback
-   carries its values until the token lands. */
+   "now"; a loop is a band plus brackets; a selection is a dashed outline plus a label. */
 
 .figure {
   margin: 0;
@@ -87,7 +85,7 @@
 }
 
 .knock { fill: var(--color-surface-sunken); }
-.knockLoop { fill: var(--color-loop-soft, light-dark(#eadfc8, #2a221c)); }
+.knockLoop { fill: var(--color-loop-soft); }
 .knockNow { fill: var(--color-accent-soft); }
 
 .digit {
@@ -149,7 +147,7 @@
   stroke-width: 2px;
 }
 
-.loopBand { fill: var(--color-loop-soft, light-dark(#eadfc8, #2a221c)); }
+.loopBand { fill: var(--color-loop-soft); }
 
 .loopBracket {
   fill: none;

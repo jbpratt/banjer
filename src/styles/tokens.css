@@ -30,6 +30,7 @@
   --color-accent: #e69f00;           /* fills: primary button, beat dot, melody */
   --color-accent-strong: light-dark(#8f5600, #f2b44c);    /* accent as text or line on a surface */
   --color-accent-soft: light-dark(#f5dfb8, #3b2a12);      /* current-step band, selected rows */
+  --color-loop-soft: light-dark(#eadfc8, #2a221c);        /* loop band in tab */
   --color-on-accent: #1f160f;        /* text on --color-accent */
 
   /* Focus is deliberately not the accent, so it never reads as "now". */
