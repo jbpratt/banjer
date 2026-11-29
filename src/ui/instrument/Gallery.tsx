@@ -1,12 +1,15 @@
 /**
  * Dev showcase for the instrument views. Every fixture is inline; nothing comes from /content.
  */
-import { useState, type ReactNode } from 'react'
-import type { ChordShape, Position, Setup, StringNum } from '../../domain/types.ts'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ChordShape, Position, Setup, StringNum, Tab } from '../../domain/types.ts'
 import { intervalLabel, noteName, pcOf, pitchClass, scalePositions, soundingMidi, spell } from '../../theory/index.ts'
+import { SAMPLE_TAB } from '../../theory/sampleTab.ts'
 import { ChordDiagram } from './ChordDiagram.tsx'
 import { Fretboard } from './Fretboard.tsx'
-import type { FretMarker } from './types.ts'
+import { TabStaff } from './TabStaff.tsx'
+import { eventAt } from './tabLayout.ts'
+import type { FretMarker, TabCursor, TabStaffProps } from './types.ts'
 import styles from './Gallery.module.css'
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -123,6 +126,111 @@ function Case({ title, children, narrow }: { title: string; children: ReactNode;
   )
 }
 
+// ── Tab staff demo ─────────────────────────────────────────────────────────
+
+const DEMO_FLAGS: ReadonlyMap<number, string> = new Map([[2, 'Example flag: couldn’t read the rhythm']])
+
+/**
+ * A staff with live cursor, selection and loop state, and a fake clock for Play that walks
+ * the printed measures at 90 bpm (the real player follows the play order).
+ */
+function StaffDemo({
+  tab,
+  tonality,
+  initial,
+  flags,
+}: {
+  tab: Tab
+  tonality?: TabStaffProps['tonality']
+  flags?: TabStaffProps['flags']
+  initial: { cursor: TabCursor; loop?: { from: number; to: number }; selection?: { from: number; to: number } }
+}) {
+  const [cursor, setCursor] = useState<TabCursor | null>(initial.cursor)
+  const [loop, setLoop] = useState(initial.loop ?? null)
+  const [selection, setSelection] = useState(initial.selection ?? null)
+  const [playing, setPlaying] = useState(false)
+  const clock = useRef({ start: 0, measure: 0 })
+  const ms = tab.measures
+  const span = loop ?? { from: 0, to: ms.length - 1 }
+  const position = useCallback(() => {
+    // Ticks since Play at 90 quarter-notes a minute, wrapped over the loop (or the tune).
+    let t = ((performance.now() - clock.current.start) / 1000) * 1.5 * 48
+    const total = ms.slice(span.from, span.to + 1).reduce((a, m) => a + m.length, 0)
+    if (total <= 0) return null
+    t %= total
+    for (let i = span.from; i <= span.to; i++) {
+      const len = ms[i]!.length
+      if (t < len) return { measure: i, tick: t }
+      t -= len
+    }
+    return null
+  }, [ms, span.from, span.to])
+  useEffect(() => {
+    if (!playing) return
+    clock.current.start = performance.now()
+    const id = window.setInterval(() => {
+      const p = position()
+      const e = p ? eventAt(ms[p.measure]!, p.tick) : null
+      if (p && e !== null) setCursor((c) => (c?.measure === p.measure && c.event === e ? c : { measure: p.measure, event: e }))
+    }, 30)
+    return () => clearInterval(id)
+  }, [playing, position, ms])
+  const fmt = (r: { from: number; to: number } | null) => (r ? `m. ${ms[r.from]?.number}–${ms[r.to]?.number}` : 'none')
+  return (
+    <div className={styles.case}>
+      <div className={styles.chordRow}>
+        <button type="button" onClick={() => setPlaying((p) => !p)}>
+          {playing ? 'Stop' : 'Play'}
+        </button>
+        <button type="button" disabled={!selection} onClick={() => (setLoop(selection), setSelection(null))}>
+          Loop selection
+        </button>
+        <button type="button" disabled={!loop} onClick={() => setLoop(null)}>
+          Clear loop
+        </button>
+        <span className={styles.note}>
+          Cursor {cursor ? `m. ${ms[cursor.measure]?.number}, event ${cursor.event + 1}` : 'none'} · selection {fmt(selection)} · loop {fmt(loop)}
+        </span>
+      </div>
+      <TabStaff
+        measures={ms}
+        setup={tab.setup}
+        tonality={tonality}
+        cursor={cursor}
+        playing={playing}
+        position={position}
+        loop={loop}
+        selection={selection}
+        flags={flags}
+        onSeek={setCursor}
+        onSelect={setSelection}
+        label={`${tab.title}, ${ms.length} measures`}
+      />
+    </div>
+  )
+}
+
+/**
+ * Dev only: a real tab's transcription, if one sits in the gitignored fixtures/local/. It is
+ * fetched at run time so it never reaches a build.
+ */
+function LocalTab() {
+  const [tab, setTab] = useState<Tab | null>(null)
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    fetch('/fixtures/local/greasycoat.expected.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((t: Tab | null) => setTab(t && Array.isArray(t.measures) ? t : null))
+      .catch(() => setTab(null))
+  }, [])
+  if (!tab) return null
+  return (
+    <Section title="Tab staff: local fixture (dev only)" note="Read from fixtures/local/, which is never committed.">
+      <StaffDemo tab={tab} tonality={{ tonic: tab.key?.tonic ?? 'A', mode: tab.key?.mode ?? 'dorian' }} initial={{ cursor: { measure: 0, event: 0 } }} />
+    </Section>
+  )
+}
+
 // ── Gallery ─────────────────────────────────────────────────────────────────
 
 export function Gallery() {
@@ -162,6 +270,19 @@ export function Gallery() {
           Every instrument view in each meaningful state. Resize the window: boards switch to the compact layout under 600 px wide.
         </p>
       </header>
+
+      <Section
+        title="Tab staff"
+        note="Click a note to move the cursor; drag across measures or Shift-click to select; Tab in, then arrows, Home/End, PageUp/PageDown, Shift+arrows."
+      >
+        <Case title="Desktop: SAMPLE_TAB, loop m. 4–6, cursor in m. 2, flag on m. 3">
+          <StaffDemo tab={SAMPLE_TAB} tonality={{ tonic: 'G', mode: 'major' }} initial={{ cursor: { measure: 1, event: 1 }, loop: { from: 3, to: 5 } }} flags={DEMO_FLAGS} />
+        </Case>
+        <Case title="Phone (390 px): compact metrics, selection m. 2–3" narrow>
+          <StaffDemo tab={SAMPLE_TAB} tonality={{ tonic: 'G', mode: 'major' }} initial={{ cursor: { measure: 3, event: 2 }, loop: { from: 3, to: 5 }, selection: { from: 1, to: 2 } }} />
+        </Case>
+      </Section>
+      {import.meta.env.DEV && <LocalTab />}
 
       <Section title="Fretboard: tunings">
         <Case title="Open G (gDGBD), G chord, note labels">
