@@ -357,6 +357,8 @@
 /* Expanded: the staff fills the browser window (not the screen), scrolling on its own under a
    slim transport bar. Above the app header and the metronome dock. */
 .staffWrap[data-expanded] {
+  /* Rendered into <body>, so it is its own container for the phone rules below. */
+  container: player / inline-size;
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-overlay) + 1);
@@ -462,6 +464,7 @@
 
 .play .kbd {
   border-color: currentColor;
+  background: transparent;
   color: inherit;
 }
 
@@ -644,6 +647,54 @@ legend.groupHead {
 
 .sheet::backdrop {
   background: var(--color-scrim);
+}
+
+/* The sheet's cards: Loop and Transpose side by side, then Speed and Practice across the whole
+   width (all eight presets in one row), so nothing wraps into a ragged column. */
+.sheet .options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    'loop transpose'
+    'speed speed'
+    'practice practice';
+  align-items: stretch;
+}
+
+.sheet .loopGroup {
+  grid-area: loop;
+}
+
+.sheet .transposeGroup {
+  grid-area: transpose;
+}
+
+.sheet .speedGroup {
+  grid-area: speed;
+}
+
+.sheet .practice {
+  grid-area: practice;
+}
+
+.sheet .presets {
+  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+}
+
+@container player (max-width: 37.5rem) {
+  .sheet .options {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'loop' 'transpose' 'speed' 'practice';
+  }
+
+  .sheet .presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The Stepper is its own card; it fills the cell so a row's cards are one height. */
+.transposeGroup {
+  display: grid;
+  min-width: 0;
 }
 
 .sheetBody {

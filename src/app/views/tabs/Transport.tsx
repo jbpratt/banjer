@@ -50,7 +50,7 @@ export function TransportOptions({ prefs, fullBpm, parts, onPrefs, transpose, ba
   const chosen = prefs.loop ?? { part: 'all' }
   return (
     <div className={styles.options}>
-      <section className={styles.optionGroup} aria-labelledby={ids.loop}>
+      <section className={`${styles.optionGroup} ${styles.loopGroup}`} aria-labelledby={ids.loop}>
         <div className={styles.groupHead}>
           <h3 id={ids.loop} className={styles.groupTitle}>
             Loop
@@ -81,7 +81,7 @@ export function TransportOptions({ prefs, fullBpm, parts, onPrefs, transpose, ba
         </div>
       </section>
 
-      <fieldset className={styles.optionGroup}>
+      <fieldset className={`${styles.optionGroup} ${styles.speedGroup}`}>
         <legend className={styles.groupHead}>
           <span className={styles.groupTitle}>Speed</span> <output className={styles.value}>{speedText(fullBpm, prefs.speed)}</output>
         </legend>
@@ -109,18 +109,20 @@ export function TransportOptions({ prefs, fullBpm, parts, onPrefs, transpose, ba
         />
       </fieldset>
 
-      <Stepper
-        id={ids.semi}
-        label="Transpose"
-        unit="semitones"
-        short=""
-        min={SEMI.min}
-        max={SEMI.max}
-        step={1}
-        value={prefs.semi}
-        onChange={(v) => onPrefs({ semi: v })}
-        detail={transpose.detail}
-      />
+      <div className={styles.transposeGroup}>
+        <Stepper
+          id={ids.semi}
+          label="Transpose"
+          unit="semitones"
+          short=""
+          min={SEMI.min}
+          max={SEMI.max}
+          step={1}
+          value={prefs.semi}
+          onChange={(v) => onPrefs({ semi: v })}
+          detail={transpose.detail}
+        />
+      </div>
 
       <section className={`${styles.optionGroup} ${styles.practice}`} aria-label="Practice">
         <span id={ids.count} className={styles.rowLabel} title={hints ? 'Shortcut: C' : undefined}>
@@ -197,7 +199,7 @@ export function Transport(props: TransportProps) {
         >
           <span className={styles.playIcon} aria-hidden="true" />
           <span className={styles.playText}>{playing ? 'Pause' : 'Play'}</span>
-          <Kbd show={props.hints}>␣</Kbd>
+          <Kbd show={props.hints}>Space</Kbd>
         </button>
         <button type="button" className={styles.stop} onClick={onStop} disabled={unavailable !== null} aria-keyshortcuts="Home" title={props.hints ? 'Stop and go back to the start (Home)' : undefined}>
           <span className={styles.stopIcon} aria-hidden="true" />

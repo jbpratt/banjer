@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import type { TabPlayer, TabPlayerState } from '../../../audio/index.ts'
 import type { TabEvent } from '../../../domain/types.ts'
 import {
@@ -604,6 +605,72 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
     </div>
   )
 
+  // Expanded, the staff renders into <body>: the page's containers (container queries) would
+  // otherwise anchor its fixed position to the article instead of the browser window.
+  const staffBox = (
+    <div
+      ref={staffBoxRef}
+      className={styles.staffWrap}
+      data-expanded={expanded || undefined}
+      {...(expanded ? { role: 'region', 'aria-label': `${tab.title}, expanded` } : {})}
+    >
+      {expanded && (
+        <div ref={expandedBarRef} className={styles.expandedBar}>
+          <span className={styles.expandedTitle}>{tab.title}</span>
+          <button type="button" className={`${styles.chip} ${styles.small}`} aria-keyshortcuts="Escape" onClick={() => setExpanded(false)}>
+            <span aria-hidden="true">✕</span> Exit
+          </button>
+          <Transport {...transport} layout="bar" />
+        </div>
+      )}
+      <div className={styles.staffHead}>
+        {playOrder && (
+          <p className={styles.playOrder}>
+            <span className={styles.rowLabel}>Plays</span> {playOrder}
+          </p>
+        )}
+        <p className={styles.groupHint}>Tap a note to start there · drag across bars to loop them</p>
+        {!expanded && (
+          <button
+            ref={expandButtonRef}
+            type="button"
+            className={`${styles.chip} ${styles.small}`}
+            title="Fill the browser window with the tab"
+            onClick={() => setExpanded(true)}
+          >
+            <span aria-hidden="true">⤢</span> Expand
+          </button>
+        )}
+      </div>
+      <TabStaff
+        className={styles.staff}
+        measures={tab.measures}
+        setup={tab.setup}
+        // The sounding key, as the board and Explore link use: names are what you hear.
+        tonality={{ tonic: simplifyNote(soundKey.tonic), mode: soundKey.mode }}
+        transpose={prefs.semi}
+        labels={labels}
+        timeSignature={tab.timeSignature}
+        {...(parts ? { parts } : {})}
+        cursor={shown}
+        playing={playing}
+        position={staffPosition}
+        follow
+        coveredTop={coveredTop}
+        loop={staffLoop}
+        selection={null}
+        flags={flags}
+        onSeek={seek}
+        onSelect={(r) => {
+          const a = tab.measures[r.from]?.number
+          const b = tab.measures[r.to]?.number
+          if (a !== undefined && b !== undefined) changePrefs({ loop: { from: Math.min(a, b), to: Math.max(a, b) }, loopOn: true })
+        }}
+        label={`${tab.title}, ${tab.measures.length} measures`}
+      />
+    </div>
+  )
+
   return (
     <article ref={articleRef} className={styles.player} data-wide={wide || undefined}>
       <header className={styles.header}>
@@ -676,67 +743,7 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
             />
           )}
 
-          <div
-            ref={staffBoxRef}
-            className={styles.staffWrap}
-            data-expanded={expanded || undefined}
-            {...(expanded ? { role: 'region', 'aria-label': `${tab.title}, expanded` } : {})}
-          >
-            {expanded && (
-              <div ref={expandedBarRef} className={styles.expandedBar}>
-                <span className={styles.expandedTitle}>{tab.title}</span>
-                <button type="button" className={`${styles.chip} ${styles.small}`} aria-keyshortcuts="Escape" onClick={() => setExpanded(false)}>
-                  <span aria-hidden="true">✕</span> Exit
-                </button>
-                <Transport {...transport} layout="bar" />
-              </div>
-            )}
-            <div className={styles.staffHead}>
-              {playOrder && (
-                <p className={styles.playOrder}>
-                  <span className={styles.rowLabel}>Plays</span> {playOrder}
-                </p>
-              )}
-              <p className={styles.groupHint}>Tap a note to start there · drag across bars to loop them</p>
-              {!expanded && (
-                <button
-                  ref={expandButtonRef}
-                  type="button"
-                  className={`${styles.chip} ${styles.small}`}
-                  title="Fill the browser window with the tab"
-                  onClick={() => setExpanded(true)}
-                >
-                  <span aria-hidden="true">⤢</span> Expand
-                </button>
-              )}
-            </div>
-            <TabStaff
-              className={styles.staff}
-              measures={tab.measures}
-              setup={tab.setup}
-              // The sounding key, as the board and Explore link use: names are what you hear.
-              tonality={{ tonic: simplifyNote(soundKey.tonic), mode: soundKey.mode }}
-              transpose={prefs.semi}
-              labels={labels}
-              timeSignature={tab.timeSignature}
-              {...(parts ? { parts } : {})}
-              cursor={shown}
-              playing={playing}
-              position={staffPosition}
-              follow
-              coveredTop={coveredTop}
-              loop={staffLoop}
-              selection={null}
-              flags={flags}
-              onSeek={seek}
-              onSelect={(r) => {
-                const a = tab.measures[r.from]?.number
-                const b = tab.measures[r.to]?.number
-                if (a !== undefined && b !== undefined) changePrefs({ loop: { from: Math.min(a, b), to: Math.max(a, b) }, loopOn: true })
-              }}
-              label={`${tab.title}, ${tab.measures.length} measures`}
-            />
-          </div>
+          {expanded ? createPortal(staffBox, document.body) : staffBox}
         </div>
 
         {wide && (
