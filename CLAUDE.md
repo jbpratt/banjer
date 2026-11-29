@@ -31,6 +31,8 @@ and PRs run install, typecheck, test, and build; a push to `main` then deploys `
 | `src/app/` | Shell, Explore (`views/explore/`), metronome dock (`views/Metronome.tsx`), settings |
 | `src/app/views/listen/` | Listen: load a recording, loop, slow down, record takes, match key and tuning |
 | `src/app/views/tune/` | Tune: tuner, note lens, echo (call and response) |
+| `src/app/views/tabs/` | Tabs: library, import queue, IndexedDB store (`tabStore.ts`), player, Original strip |
+| `src/import/` | Tab PDF reader (`readTabPdf`): pdf.js, lazy-loaded, never on the initial bundle |
 | `src/app/mic.ts` | The one mic owner: ref-counted leases (`acquireMic`, `useMic`), error help, latency |
 | `src/styles/` | Design tokens and global CSS (spec in `docs/research/design.md`) |
 | `content/shapes.ts` | Chord-shape library; Claude authors it |
@@ -41,7 +43,7 @@ only `src/domain` types.
 
 ## Links
 
-Explore is the core, with Listen and Tune beside it (and the metronome dock everywhere).
+Explore is the core, with Listen, Tune and Tabs beside it (and the metronome dock everywhere).
 Point the learner at exact views in chat:
 
 - `#/explore/chords/D7`: chord lab (major shapes up the neck, one-note moves to any quality)
@@ -51,6 +53,10 @@ Point the learner at exact views in chat:
 - `?t=<tuning>&capo=<n>` on any Explore link adopts that setup (`#/explore/keys/D?t=double-c&capo=2`)
 - `#/listen?src=<audio url>&a=12.5&b=20&speed=0.7&semi=-2`: a recording, looped and slowed
 - `#/tune`, `#/tune/notes`, `#/tune/echo`: tuner, note lens, echo
+- `#/tabs`: the tab library; `#/tabs?src=<pdf url>` imports a PDF from a link, then opens it
+- `#/tabs/<id-or-slug>?speed=0.7&semi=2&loop=B&at=5`: a tab (`greasy-coat` works if the slug is
+  unique), at 70%, up 2, looping part B, from measure 5. `loop` is a part letter, `all`, or
+  printed measures `9-18`; speed 0.25–1.5, semi −12…12
 
 Theory lives in `src/theory/voicings.ts`.
 
