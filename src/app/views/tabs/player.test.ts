@@ -14,6 +14,7 @@ import {
   fifthWithCapo,
   brushOf,
   clampSpeed,
+  clickRevoked,
   cursorAfterStop,
   cursorAt,
   exploreHref,
@@ -164,6 +165,16 @@ describe('play order', () => {
     expect(loopRange(real, null)).toEqual(real.range)
     // Not in the tune: the view turns looping off.
     expect(loopRange(real, { from: 8, to: 12 })).toBeNull()
+  })
+})
+
+describe('click', () => {
+  it('follows the player when the dock takes the click back, and only then', () => {
+    expect(clickRevoked(true, false, true)).toBe(true) // revoked mid-tune: pref goes off
+    expect(clickRevoked(true, false, false)).toBe(false) // we turned it off ourselves
+    expect(clickRevoked(undefined, false, true)).toBe(false) // first state, before setClick lands
+    expect(clickRevoked(false, false, true)).toBe(false)
+    expect(clickRevoked(false, true, true)).toBe(false)
   })
 })
 

@@ -187,6 +187,15 @@ export function loopRange(tl: TabTimeline, loop: TabPrefs['loop']): TickRange | 
   return rangeForMeasures(tl, l.from, l.to)
 }
 
+/**
+ * Whether the player's click went off by itself (the dock's metronome took the click back)
+ * while the tab's Click pref is on: the pref must follow, so the button stays truthful and the
+ * next M or tap turns it on again.
+ */
+export function clickRevoked(wasOn: boolean | undefined, isOn: boolean | undefined, pref: boolean): boolean {
+  return pref && wasOn === true && isOn === false
+}
+
 /** "B part", "Whole tune", "m. 9–12". */
 export function loopLabel(loop: TabPrefs['loop']): string {
   if (!loop) return 'Whole tune'

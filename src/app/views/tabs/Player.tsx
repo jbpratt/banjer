@@ -29,6 +29,7 @@ import {
   brushOf,
   checkWarning,
   clampSpeed,
+  clickRevoked,
   cursorAfterStop,
   cursorAt,
   editForms,
@@ -124,6 +125,8 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
 
   // ── Prefs: the saved ones, with a link's query applied once per navigation ──
   const [prefs, setPrefs] = useState<TabPrefs>(() => applyQuery(meta.prefs, query))
+  const prefsRef = useRef(prefs)
+  prefsRef.current = prefs
   const [cursor, setCursor] = useState<TabCursor>(() => startCursor(tab.measures, query?.at))
   const appliedQuery = useRef<TabQuery | null>(query)
   const saveTimer = useRef<number | undefined>(undefined)
@@ -222,6 +225,16 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
   useEffect(() => player?.setCountIn(prefs.countIn), [player, prefs.countIn])
   const { subdivision, accent } = settings.metronome
   useEffect(() => player?.setClick({ on: prefs.click, subdivision, accent }), [player, prefs.click, subdivision, accent])
+  // The dock took the click back mid-tune: the Click pref follows the player.
+  const clickOn = st?.click.on
+  const wasClickOn = useRef(clickOn)
+  useEffect(() => {
+    const was = wasClickOn.current
+    wasClickOn.current = clickOn
+    if (!clickRevoked(was, clickOn, prefsRef.current.click)) return
+    updatePrefs({ click: false })
+    say('Click off: the metronome has it')
+  }, [clickOn, updatePrefs])
   const [banjo, setBanjo] = useState(true)
   useEffect(() => player?.setLevel(banjo ? 1 : 0), [player, banjo])
 
