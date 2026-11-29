@@ -576,6 +576,7 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
         setup={tab.setup}
         tonality={{ tonic: simplifyNote(key.tonic), mode: key.mode }}
         labels={labels}
+        timeSignature={tab.timeSignature}
         {...(parts ? { parts } : {})}
         cursor={shown}
         playing={playing}

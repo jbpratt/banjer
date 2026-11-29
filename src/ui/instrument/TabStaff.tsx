@@ -128,6 +128,7 @@ export function TabStaff({
   setup,
   tonality,
   labels = 'degree',
+  timeSignature,
   parts,
   cursor,
   playing,
@@ -149,7 +150,7 @@ export function TabStaff({
   const M = useMemo(() => staffMetrics(width, measured.rem), [width, measured.rem])
   const L = useMemo(() => layoutStaff(measures, width, M, { parts, flags }), [measures, width, M, parts, flags])
   const [said, setSaid] = useState('')
-  const ctx = useMemo(() => ({ setup, tonality, labels }), [setup, tonality, labels])
+  const ctx = useMemo(() => ({ setup, tonality, labels, ...(timeSignature ? { timeSignature } : {}) }), [setup, tonality, labels, timeSignature])
 
   const cur = cursor ? eventBox(L, cursor) : null
   const curLine = cur ? L.lines[cur.line] : undefined
