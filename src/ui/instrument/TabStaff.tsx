@@ -129,6 +129,7 @@ export function TabStaff({
   tonality,
   labels = 'degree',
   timeSignature,
+  transpose = 0,
   parts,
   cursor,
   playing,
@@ -150,7 +151,10 @@ export function TabStaff({
   const M = useMemo(() => staffMetrics(width, measured.rem), [width, measured.rem])
   const L = useMemo(() => layoutStaff(measures, width, M, { parts, flags }), [measures, width, M, parts, flags])
   const [said, setSaid] = useState('')
-  const ctx = useMemo(() => ({ setup, tonality, labels, ...(timeSignature ? { timeSignature } : {}) }), [setup, tonality, labels, timeSignature])
+  const ctx = useMemo(
+    () => ({ setup, tonality, labels, transpose, ...(timeSignature ? { timeSignature } : {}) }),
+    [setup, tonality, labels, transpose, timeSignature],
+  )
 
   const cur = cursor ? eventBox(L, cursor) : null
   const curLine = cur ? L.lines[cur.line] : undefined
@@ -284,7 +288,7 @@ export function TabStaff({
   const inLoop = (mi: number) => !!loop && mi >= Math.min(loop.from, loop.to) && mi <= Math.max(loop.from, loop.to)
   const minor = tonality ? MODES[tonality.mode].minor : false
   const names = STRINGS.map((s) => {
-    const pc = pitchClass(openMidi(setup, s))
+    const pc = pitchClass(openMidi(setup, s) + transpose)
     const n = prettyNote(tonality ? spell(pc, tonality.tonic, minor) : spell(pc))
     return s === 5 ? n.toLowerCase() : n
   })

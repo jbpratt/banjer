@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_TAB, SAMPLE_TAB_ORDER } from '../../../theory/sampleTab.ts'
-import { buildTimeline, formWarnings } from '../../../theory/index.ts'
+import { buildTimeline, formWarnings, prettyNote, simplifyNote, transposeInfo } from '../../../theory/index.ts'
+import { noteNames } from '../../../ui/instrument/tabLayout.ts'
 import type { PlayedMeasure, TabTimeline, TimelineEvent } from '../../../theory/index.ts'
 import {
   applyQuery,
@@ -235,6 +236,21 @@ describe('header and board', () => {
     ])
     const up = boardMarkers(tab, { active: [{ string: 3, fret: 3 }], next: [], dim: [] }, { tonic: 'B', mode: 'dorian' }, 2, 'note')
     expect(up[0]).toMatchObject({ pos: { string: 3, fret: 3 }, label: 'D', altLabel: '♭3', midi: 62 })
+  })
+
+  it('spells the staff in the sounding key under a transpose, as the board does', () => {
+    // A dorian at −1 sounds in A♭ dorian: flats on both, never G♯ on one and A♭ on the other.
+    const tab = { ...SAMPLE_TAB, setup: sawmill }
+    for (const semi of [-1, 1, 2, 5]) {
+      const sound = { tonic: transposeInfo(sawmill, semi, key).key, mode: key.mode }
+      const ctx = { setup: sawmill, tonality: { tonic: simplifyNote(sound.tonic), mode: sound.mode }, transpose: semi, labels: 'note' as const }
+      for (const m of tab.measures)
+        for (const e of m.events)
+          for (const n of e.notes) {
+            const [marker] = boardMarkers(tab, { active: [n], next: [], dim: [] }, sound, semi, 'note')
+            expect(prettyNote(noteNames(n, ctx).name)).toBe(marker!.label)
+          }
+    }
   })
 
   it('sizes the board window and shows a brush', () => {

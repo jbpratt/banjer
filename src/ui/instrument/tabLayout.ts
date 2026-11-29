@@ -876,6 +876,8 @@ export interface SpeechContext {
   labels?: 'degree' | 'note'
   /** Beats are counted in the bar's beat (an eighth in 6/8), as describeEvent does. Default 4/4. */
   timeSignature?: { beats: number; unit: number }
+  /** Semitones the tab is transposed: names are of the sounding pitch (in `tonality`, the sounding key). */
+  transpose?: number
 }
 
 /** Ticks per spoken beat: the bar split into its printed beats. */
@@ -899,7 +901,7 @@ export function spokenDegree(d: string): string {
 
 /** The note's name and degree, spelled for the key: { name: 'C', degree: 'b3' }. */
 export function noteNames(n: TabNote, ctx: SpeechContext): { name: string; degree: string | null } {
-  const pc = pitchClass(soundingMidi(ctx.setup, { string: n.string, fret: n.fret }))
+  const pc = pitchClass(soundingMidi(ctx.setup, { string: n.string, fret: n.fret }) + (ctx.transpose ?? 0))
   const t = ctx.tonality
   if (!t) return { name: spell(pc), degree: null }
   const scale = MODES[t.mode].scale

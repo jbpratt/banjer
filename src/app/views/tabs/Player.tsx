@@ -574,7 +574,9 @@ export function Player({ meta, record, query, onPrefs, onEdits, loadPdf }: Playe
         className={styles.staff}
         measures={tab.measures}
         setup={tab.setup}
-        tonality={{ tonic: simplifyNote(key.tonic), mode: key.mode }}
+        // The sounding key, as the board and Explore link use: names are what you hear.
+        tonality={{ tonic: simplifyNote(soundKey.tonic), mode: soundKey.mode }}
+        transpose={prefs.semi}
         labels={labels}
         timeSignature={tab.timeSignature}
         {...(parts ? { parts } : {})}
