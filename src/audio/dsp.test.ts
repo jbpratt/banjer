@@ -66,11 +66,14 @@ describe('renderPluck', () => {
     for (const midi of [48, 62, 74, 88]) {
       for (const variant of VARIANTS) {
         const x = renderPluck(midi, variant, 48000)
+        // One expect per note, not per sample: millions of expect calls took ~4 s and timed out in CI.
         let peak = 0
+        let finite = true
         for (const v of x) {
-          expect(Number.isFinite(v)).toBe(true)
+          if (!Number.isFinite(v)) finite = false
           peak = Math.max(peak, Math.abs(v))
         }
+        expect(finite).toBe(true)
         expect(peak).toBeLessThanOrEqual(1)
         expect(peak).toBeGreaterThan(0.5)
         expect(Math.abs(x[x.length - 1]!)).toBeLessThan(1e-3)
