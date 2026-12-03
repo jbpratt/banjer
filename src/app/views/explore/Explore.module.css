@@ -665,3 +665,241 @@
     min-height: var(--hit-target);
   }
 }
+
+/* ── Board setup bar (ExploreLayout) ──────────────────────────────────── */
+/* The board's setup as a row of compact controls on top of the board, like the settings strip
+   on a piece of gear: each control is one chip that carries its own name ("Tuning  Open G ▾"),
+   so a name never drifts away from its value, every chip is the same height, and the row reads
+   at a glance. No surrounding box: the chips sit on the page, flush with the board's edge.
+   Chips are 44px on touch and 36px under a mouse (as .chimeNote does), which keeps the
+   pinned stage short on a desktop. */
+.boardBar {
+  --chip-height: 2.25rem;
+  --chip-pad: var(--space-3);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-sm);
+  line-height: var(--leading-tight);
+}
+
+@media (pointer: coarse) {
+  .boardBar {
+    --chip-height: var(--hit-target);
+  }
+}
+
+/* One chip per setting: a field label (name + select) or a fieldset (legend + segments, or
+   the fret range). The name is quiet, the value is what you read. */
+.boardBar > label,
+.boardBar > fieldset {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  block-size: var(--chip-height);
+  margin: 0;
+  padding: 0 0 0 var(--chip-pad);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-ink-muted);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.boardBar > label:hover,
+.boardBar > fieldset:hover {
+  border-color: var(--color-ink-muted);
+}
+
+/* The chip shows the focus ring for whichever control inside it has keyboard focus. */
+.boardBar > label:has(:focus-visible),
+.boardBar > fieldset:has(:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* A legend joins the row instead of sitting on the border. */
+.boardBar > fieldset > legend {
+  float: inline-start;
+  margin: 0;
+  padding: 0;
+  font-weight: inherit;
+}
+
+/* Selects: the value fills the rest of the chip, so most of the chip opens the menu. */
+.boardBar > label > select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 16rem;
+  block-size: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 calc(var(--chip-pad) + 0.875rem) 0 var(--space-2);
+  border: 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: transparent;
+  appearance: none;
+  color: var(--color-ink);
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* Where supported, a select is as wide as its current value, not its longest option, so
+   "Strum  Down" is a short chip. Elsewhere it keeps the native width. */
+@supports (field-sizing: content) {
+  .boardBar > label > select {
+    field-sizing: content;
+  }
+}
+
+.boardBar > label > select:focus-visible {
+  outline: none;
+}
+
+/* The menu's chevron, drawn in the theme's ink. */
+.boardBar > label::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: var(--chip-pad);
+  inset-block-start: 50%;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  translate: 0 -70%;
+  rotate: 45deg;
+  pointer-events: none;
+}
+
+.boardBar option {
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font-weight: var(--font-weight-regular);
+}
+
+/* Labels (Degrees | Notes): a small track inside the chip. Each segment spans the chip's full
+   height (the hit area); a transparent border insets its fill. */
+.boardBar > fieldset:not(.range) {
+  padding-inline-end: 0;
+}
+
+.boardBar > fieldset:not(.range) > legend {
+  margin-inline-end: var(--space-1);
+}
+
+.boardBar > fieldset:not(.range) > label > span {
+  min-height: 0;
+  block-size: var(--chip-height);
+  margin-block: -1px;
+  margin-inline: 0;
+  padding-inline: var(--space-3);
+  border: 4px solid transparent;
+  border-radius: calc(var(--radius-md) + 2px);
+  background: transparent;
+  background-clip: padding-box;
+  color: var(--color-ink-muted);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: none;
+}
+
+.boardBar > fieldset:not(.range) > label:hover > span {
+  color: var(--color-ink);
+}
+
+.boardBar > fieldset:not(.range) > label > input:checked + span {
+  background: var(--color-accent-soft);
+  background-clip: padding-box;
+  color: var(--color-ink);
+  box-shadow: none;
+}
+
+/* The chip carries the focus ring, so the segment needs none of its own. */
+.boardBar > fieldset:not(.range) > label > input:focus-visible + span {
+  outline: none;
+}
+
+/* Frets: two small number wells inside the chip ("Frets [0] – [12]"). */
+.boardBar > .range {
+  gap: var(--space-1);
+  padding-inline-end: 3px;
+}
+
+.boardBar > .range > legend {
+  margin-inline-end: var(--space-1);
+}
+
+.boardBar > .range > input {
+  inline-size: 3.25rem;
+  block-size: calc(100% - 6px);
+  min-height: 0;
+  padding-inline: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-ink);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.boardBar > .range > input:focus-visible {
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .boardBar > label::after {
+    border-color: CanvasText;
+  }
+
+  .boardBar > fieldset:not(.range) > label > input:checked + span {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* Narrower than a laptop: tighter chips, so more share a row (on a phone, Tuning and Capo,
+   then Labels and Strum), and each row fills edge to edge with the values growing into the
+   spare room, so a wrapped row never leaves one chip stranded at the start. */
+@container explore (width < 48rem) {
+  .boardBar {
+    --chip-pad: var(--space-2);
+  }
+
+  .boardBar > label > select {
+    padding-inline-start: var(--space-1);
+  }
+
+  .boardBar > fieldset:not(.range) > label > span {
+    padding-inline: var(--space-2);
+  }
+
+  .boardBar > label,
+  .boardBar > fieldset {
+    flex: 1 1 auto;
+  }
+
+  .boardBar > label > select {
+    max-width: none;
+  }
+
+  .boardBar > fieldset:not(.range) > label {
+    flex: 1 1 0;
+  }
+
+  .boardBar > fieldset:not(.range) > label > span {
+    justify-content: center;
+    inline-size: 100%;
+  }
+
+  .boardBar > .range {
+    justify-content: flex-start;
+  }
+}

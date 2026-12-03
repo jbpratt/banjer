@@ -9,7 +9,6 @@ import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { Segmented } from '../../../ui/controls/Segmented.tsx'
 import { ExploreLayout } from './ExploreLayout.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
-import type { SetupDisclosure } from '../../../ui/controls/Toolbar.tsx'
 import { Fretboard, PitchRing } from '../../../ui/instrument/index.ts'
 import { getEngine } from '../../audio.ts'
 import { rememberScales, scalesState } from '../../exploreMemory.ts'
@@ -29,7 +28,6 @@ interface Props {
   /** Explore's shared board setup (tuning, capo, labels), first in the toolbar's setup row. */
   controls: ReactNode
   /** The setup row's summary and open state. */
-  disclosure?: SetupDisclosure
 }
 
 const SHOW_OPTIONS = [
@@ -73,7 +71,7 @@ const QUALITY_CHIPS = qualityGroups(Object.keys(CHORD_QUALITIES)).map((g) => ({
 }))
 
 /** Any scale or chord's tones across a fret range, with capo. */
-export function ScaleView({ setup, labels, leftHanded, controls, disclosure }: Props) {
+export function ScaleView({ setup, labels, leftHanded, controls }: Props) {
   // Kept across leaving Scales and reloads (Scales has no route of its own).
   const [state, setState] = useState(scalesState)
   const { what, root, scale, quality } = state
@@ -144,10 +142,34 @@ export function ScaleView({ setup, labels, leftHanded, controls, disclosure }: P
 
   return (
     <ExploreLayout
+      boardSetup={
+        <>
+          {controls}
+          <fieldset className={exploreStyles.range}>
+            <legend>Frets</legend>
+            <input
+              type="number"
+              aria-label="From fret"
+              min={0}
+              max={FRET_COUNT}
+              value={lo}
+              onChange={(e) => set({ frets: [clampInt(e.target.value, 0, FRET_COUNT), hi] })}
+            />
+            <span aria-hidden="true">–</span>
+            <input
+              type="number"
+              aria-label="To fret"
+              min={0}
+              max={FRET_COUNT}
+              value={hi}
+              onChange={(e) => set({ frets: [lo, clampInt(e.target.value, 0, FRET_COUNT)] })}
+            />
+          </fieldset>
+        </>
+      }
       controls={
         <>
           <Toolbar
-            disclosure={disclosure}
             subject={<RootPicker legend="Root" value={root} onChange={(r: SpelledNote) => set({ root: r })} />}
             detail={
               <>
@@ -160,31 +182,6 @@ export function ScaleView({ setup, labels, leftHanded, controls, disclosure }: P
                 ) : (
                   <ChoiceChips legend="Quality" groups={QUALITY_CHIPS} value={quality} onChange={(q) => set({ quality: q })} />
                 )}
-              </>
-            }
-            setup={
-              <>
-                {controls}
-                <fieldset className={exploreStyles.range}>
-                  <legend>Frets</legend>
-                  <input
-                    type="number"
-                    aria-label="From fret"
-                    min={0}
-                    max={FRET_COUNT}
-                    value={lo}
-                    onChange={(e) => set({ frets: [clampInt(e.target.value, 0, FRET_COUNT), hi] })}
-                  />
-                  <span aria-hidden="true">–</span>
-                  <input
-                    type="number"
-                    aria-label="To fret"
-                    min={0}
-                    max={FRET_COUNT}
-                    value={hi}
-                    onChange={(e) => set({ frets: [lo, clampInt(e.target.value, 0, FRET_COUNT)] })}
-                  />
-                </fieldset>
               </>
             }
           />

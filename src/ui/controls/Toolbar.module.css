@@ -10,8 +10,7 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
     'subject'
-    'detail'
-    'setup';
+    'detail';
   gap: var(--space-4);
 }
 
@@ -28,117 +27,10 @@
   min-width: 0;
 }
 
-.setupArea {
-  grid-area: setup;
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-/* Fields and segmented controls share one baseline: label above, 44px control below. */
-.setup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-3) var(--space-4);
-  min-width: 0;
-}
-
-.setup[hidden] {
-  display: none;
-}
-
-/* Wide enough for two digits and the spinner. */
-.setup input[type='number'] {
-  inline-size: 4rem;
-}
-
-.setup select {
-  max-inline-size: 100%;
-}
-
-/* The collapsed setup: one quiet row that reads as the board's current setup. */
-.summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-height: var(--hit-target);
-  min-width: 0;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  color: var(--color-ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.summary:hover {
-  border-color: var(--color-border-strong);
-}
-
-.summaryLabel {
-  flex: none;
-  font-weight: var(--font-weight-semibold);
-}
-
-.summaryText {
-  flex: 1;
-  min-width: 0;
-  color: var(--color-ink-muted);
-  font-size: var(--font-size-sm);
-}
-
-.summaryAction {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-accent-strong);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
-.chevron {
-  inline-size: 0.5em;
-  block-size: 0.5em;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-25%) rotate(45deg);
-}
-
-.summary[aria-expanded='true'] .chevron {
-  transform: translateY(25%) rotate(-135deg);
-}
-
 @container toolbar (width >= 44rem) {
   .grid {
     grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
-    grid-template-areas:
-      'subject detail'
-      'setup setup';
+    grid-template-areas: 'subject detail';
     gap: var(--space-4) var(--space-6);
-  }
-
-  /* No detail and no summary: setup beside the picker, bottoms aligned, a rule between. */
-  .grid:not(:has(> .detail)) {
-    grid-template-areas: 'subject setup';
-  }
-
-  .grid:not(:has(> .detail)) > .setupArea:not([data-disclosure]) {
-    align-self: end;
-    padding-top: 0;
-    padding-left: var(--space-6);
-    border-top: 0;
-    border-left: 1px solid var(--color-border);
-  }
-
-  /* Room for the summary on one line: it sits as a compact strip, not a full-width bar. */
-  .summary {
-    justify-self: start;
-    max-inline-size: 100%;
   }
 }

@@ -18,7 +18,6 @@ import {
   parentMajor,
   sameSetup,
   signatureChord,
-  setupSummary,
   tunedFifthLabel,
   withDrone,
 } from './keys.ts'
@@ -186,13 +185,6 @@ describe('jam-key finder', () => {
     expect(jamRow(a)).toEqual({ tuning: 'Sawmill (G modal)', capo: 'capo 2', fifth: '5th spiked at 7 (A)', drone: 'drone on 1' })
     const bb = setupsFor('Bb', 'major')[0]!
     expect(jamRow(bb).fifth).toBe('5th tuned down 2 (F)')
-  })
-
-  it('summarizes the board setup on one line', () => {
-    expect(setupSummary(OPEN_G, 'G', { fifth: false, labels: 'Degrees', strum: 'Down' })).toBe('Open G · no capo · Degrees · Down')
-    const capo2: Setup = { tuning: 'open-g', capo: 2, fifthRaise: 2 }
-    expect(setupSummary(capo2, 'A', { fifth: true, labels: 'Notes' })).toBe('Open G · capo 2 · 5th A · Notes')
-    expect(setupSummary({ tuning: 'open-g', capo: 3, fifthRaise: 0, fifthTune: -2 }, 'Bb', { fifth: true, labels: 'Notes' })).toContain('5th F')
   })
 
   it('labels a tuned 5th string in the key', () => {
