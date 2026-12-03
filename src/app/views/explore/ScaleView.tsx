@@ -9,6 +9,7 @@ import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { Segmented } from '../../../ui/controls/Segmented.tsx'
 import { ExploreLayout } from './ExploreLayout.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
+import { RoleLegend } from '../../../ui/instrument/RoleLegend.tsx'
 import { Fretboard, PitchRing } from '../../../ui/instrument/index.ts'
 import { getEngine } from '../../audio.ts'
 import { rememberScales, scalesState } from '../../exploreMemory.ts'
@@ -142,6 +143,7 @@ export function ScaleView({ setup, labels, leftHanded, controls }: Props) {
 
   return (
     <ExploreLayout
+      legend={markers && <RoleLegend roles={markers.map((m) => m.role)} />}
       boardSetup={
         <>
           {controls}
@@ -199,6 +201,7 @@ export function ScaleView({ setup, labels, leftHanded, controls }: Props) {
               <Fretboard
                 setup={setup}
                 markers={markers}
+              legend={false}
                 frets={frets}
                 leftHanded={leftHanded}
                 onSelect={audition}

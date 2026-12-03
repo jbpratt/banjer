@@ -77,6 +77,7 @@ export function Fretboard({
   onSelectChime,
   brush,
   label,
+  legend = true,
   className,
 }: FretboardProps) {
   const figRef = useRef<HTMLElement>(null)
@@ -234,7 +235,7 @@ export function Fretboard({
 
   return (
     <figure ref={figRef} className={[styles.figure, className].filter(Boolean).join(' ')}>
-      {rolesShown.length > 0 && <RoleLegend roles={rolesShown} className={styles.legend} />}
+      {legend && rolesShown.length > 0 && <RoleLegend roles={rolesShown} className={styles.legend} />}
       <div ref={scrollRef} className={styles.scroller} data-scroll={scroll || undefined}>
       <div className={styles.track} style={scroll ? { minInlineSize: `${choice.width}px` } : undefined}>
       <svg

@@ -903,3 +903,10 @@
     justify-content: flex-start;
   }
 }
+
+/* The board's role key, at the far end of the setup row (the space the chips leave). */
+.boardLegend {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}

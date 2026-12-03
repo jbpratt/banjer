@@ -88,6 +88,8 @@ export interface FretboardProps {
   brush?: BrushHighlight
   /** Accessible description of what is shown, e.g. "G major scale, frets 0 to 7". */
   label: string
+  /** Show the role key (root, chord…) above the board. Default true; off when the page shows it elsewhere. */
+  legend?: boolean
   className?: string
 }
 

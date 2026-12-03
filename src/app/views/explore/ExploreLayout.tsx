@@ -6,6 +6,8 @@ interface Props {
   controls: ReactNode
   /** How the board is set up (tuning, capo, labels…): a slim bar on top of the board, always in reach. */
   boardSetup?: ReactNode
+  /** The board's role key (root, chord…), at the end of the setup bar. */
+  legend?: ReactNode
   /** What the board shows (a chord's name and rule, a scale's title), above the board. */
   intro?: ReactNode
   /** The fretboard and its live status line; pinned at the top when there's height for it. */
@@ -19,7 +21,7 @@ interface Props {
  * straight after a short intro so it is on screen from the start, and on screens with the room
  * it stays pinned, with its setup bar, while the content under it (shape cards, chords in the key) scrolls.
  */
-export function ExploreLayout({ controls, boardSetup, intro, board, children }: Props) {
+export function ExploreLayout({ controls, boardSetup, legend, intro, board, children }: Props) {
   return (
     <div className={styles.layout}>
       <div className={styles.controls}>{controls}</div>
@@ -29,6 +31,7 @@ export function ExploreLayout({ controls, boardSetup, intro, board, children }: 
           {boardSetup && (
             <div className={styles.boardBar} role="group" aria-label="Board setup">
               {boardSetup}
+              {legend && <div className={styles.boardLegend}>{legend}</div>}
             </div>
           )}
           {board}

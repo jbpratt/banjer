@@ -8,6 +8,7 @@ import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { Segmented } from '../../../ui/controls/Segmented.tsx'
 import { ExploreLayout } from './ExploreLayout.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
+import { RoleLegend } from '../../../ui/instrument/RoleLegend.tsx'
 import { Fretboard, PitchRing } from '../../../ui/instrument/index.ts'
 import { getEngine, playSteps } from '../../audio.ts'
 import type { Content } from '../../content.ts'
@@ -144,6 +145,7 @@ export function KeyView({ content, setup, strum: strumStyle, keyName, keyMode, l
 
   return (
     <ExploreLayout
+      legend={markers && <RoleLegend roles={markers.map((m) => m.role)} />}
       boardSetup={controls}
       controls={
         <>
@@ -169,6 +171,7 @@ export function KeyView({ content, setup, strum: strumStyle, keyName, keyMode, l
             <Fretboard
               setup={setup}
               markers={markers}
+            legend={false}
               frets={BOARD_FRETS}
               leftHanded={leftHanded}
               onSelect={tap}

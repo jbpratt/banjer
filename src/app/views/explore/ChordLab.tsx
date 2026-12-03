@@ -25,6 +25,7 @@ import { ChoiceChips } from '../../../ui/controls/Chips.tsx'
 import { RootPicker } from '../../../ui/controls/RootPicker.tsx'
 import { ExploreLayout } from './ExploreLayout.tsx'
 import { Toolbar } from '../../../ui/controls/Toolbar.tsx'
+import { RoleLegend } from '../../../ui/instrument/RoleLegend.tsx'
 import { ChordDiagram, Fretboard, chordWindow } from '../../../ui/instrument/index.ts'
 import { getEngine, playSteps } from '../../audio.ts'
 import type { Content } from '../../content.ts'
@@ -194,6 +195,7 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
 
   return (
     <ExploreLayout
+      legend={markers && <RoleLegend roles={markers.map((m) => m.role)} />}
       boardSetup={controls}
       controls={
         <>
@@ -235,6 +237,7 @@ export function ChordLab({ content, setup, strum: strumStyle, root, quality, lab
             <Fretboard
               setup={setup}
               markers={markers}
+            legend={false}
               frets={boardFrets}
               leftHanded={leftHanded}
               {...(focus ? { focus } : {})}
